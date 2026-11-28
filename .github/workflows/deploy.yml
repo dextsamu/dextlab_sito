@@ -37,7 +37,7 @@ jobs:
     outputs:
       tag: ${{ steps.meta.outputs.tag }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Nome immagine e tag
         id: meta
@@ -84,7 +84,7 @@ jobs:
     runs-on: ubuntu-latest
     environment: produzione
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Tag da mettere in produzione
         id: target
