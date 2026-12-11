@@ -43,6 +43,9 @@ services:
       APP_VERSION: ${IMAGE_TAG:-}
     networks:
       - proxy
+      # Il database condiviso sta solo sulla rete "db": dalla rete "proxy" non
+      # e' piu' raggiungibile. Il nome host resta "postgres".
+      - db
     volumes:
       # I backup devono sopravvivere alla ricostruzione dell'immagine.
       #
@@ -97,6 +100,9 @@ services:
 
 networks:
   proxy:
+    external: true
+  # Creata sul VPS con: docker network create --subnet 172.30.0.0/24 db
+  db:
     external: true
 
 volumes:
