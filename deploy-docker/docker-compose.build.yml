@@ -14,4 +14,4 @@ services:
       args:
         # Allineare alla versione del server PostgreSQL: pg_dump non legge un
         # server più recente di sé.
-        PG_CLIENT: ${PG_CLIENT:-postgresql16-client}
+        PG_CLIENT: ${PG_CLIENT:-postgresql17-client}

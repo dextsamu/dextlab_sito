@@ -5,10 +5,13 @@
 
 ARG NODE_IMAGE=node:22-alpine
 
-# pg_dump serve al backup. Va allineato alla versione del server PostgreSQL:
-# pg_dump rifiuta di leggere un server più recente di sé. Con un Postgres 17
-# passare --build-arg PG_CLIENT=postgresql17-client.
-ARG PG_CLIENT=postgresql16-client
+# pg_dump serve al backup. Deve essere della stessa versione del server
+# PostgreSQL o PIU' RECENTE: pg_dump rifiuta di leggere un server piu' recente
+# di se', mentre legge senza problemi quelli piu' vecchi. Il default e' il 17
+# perche' dall'11/12/2026 node:22-alpine e' su Alpine 3.25, che non ha piu'
+# postgresql16-client (solo 17 e 18): la build falliva su "no such package".
+# Il 17 legge il Postgres 16 del server di produzione.
+ARG PG_CLIENT=postgresql17-client
 
 # --- dipendenze complete (build) ---
 FROM ${NODE_IMAGE} AS deps
