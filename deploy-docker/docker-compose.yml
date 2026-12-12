@@ -95,7 +95,8 @@ services:
       - traefik.http.middlewares.dext-sec.headers.referrerPolicy=strict-origin-when-cross-origin
       - traefik.http.middlewares.dext-sec.headers.frameDeny=true
       - traefik.http.middlewares.dext-sec.headers.stsSeconds=31536000
-      - traefik.http.middlewares.dext-sec.headers.stsIncludeSubdomains=true
+      # Niente includeSubdomains: webmail.dextlab.it sta da Aruba e non regge HTTPS;
+      # con includeSubdomains i browser che hanno visto dextlab.it non la aprono piu'.
       - "traefik.http.middlewares.dext-sec.headers.customResponseHeaders.Permissions-Policy=geolocation=(), microphone=(), camera=()"
 
 networks:
