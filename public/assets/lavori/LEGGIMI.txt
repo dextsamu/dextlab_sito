@@ -5,6 +5,7 @@ Il nome del file è il dominio del sito senza estensione, per esempio:
     https://esempio.it/        ->  esempio.jpg
     https://www.altro-sito.it/ ->  altro-sito.jpg
 
+Formato consigliato: webp (pesa meno della metà di un jpg a parità di resa).
 Estensioni accettate, nell'ordine in cui vengono cercate:
 webp, jpg, jpeg, png, avif.
 
