@@ -19,7 +19,6 @@ import Configuratore from './Configuratore.astro';
 import Faq from './Faq.astro';
 import Contatti from './Contatti.astro';
 import Footer from './Footer.astro';
-import WhatsAppFloat from './WhatsAppFloat.astro';
 import ChatWidget from './ChatWidget.astro';
 import VisitBeacon from './VisitBeacon.astro';
 import { getLandingContent, chiaveListino } from '../lib/content.ts';
@@ -125,8 +124,7 @@ const structuredData = graficoJsonLd([
     tipoIniziale={content.types[0] ? chiaveListino(content.types[0].label) : ''}
   />
   <Footer mostraDpo={mostraDpo} mostraLavori={content.works.length > 0} />
-  <WhatsAppFloat href={content.whatsappLink} />
-  <ChatWidget />
+  <ChatWidget whatsappHref={content.whatsappLink} />
 
   {/* Con l'impronta del contenuto, come il foglio di stile: anche questi due
       file erano dichiarati validi sette giorni dal .htaccess di prima. */}
