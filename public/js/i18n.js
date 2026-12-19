@@ -106,6 +106,15 @@
     'Hai già in mente cosa vorresti rendere più semplice?':
       'Do you already know what you would like to make simpler?',
     'Raccontamelo': 'Tell me about it',
+    'Non sai quale ti serve? Il configuratore te lo chiarisce in due minuti.':
+      'Not sure which one you need? The configurator sorts it out in two minutes.',
+    'Prova il configuratore': 'Try the configurator',
+    "Si parte dall'ascolto: una call gratuita di mezz'ora, senza impegno.":
+      'It starts with listening: a free half-hour call, no commitment.',
+    'Fissiamola': "Let's book it",
+    'Hai già un gestionale o un servizio e vuoi sapere se ci si collega?':
+      'Already using management software or a service and wondering if it can connect?',
+    'Chiedimelo': 'Ask me',
     'Progetti reali,': 'Real projects,', 'non promesse': 'not promises',
     'rendering': 'rendering',
     'Astro 7 lato server a ogni richiesta, non una pagina statica rigenerata a mano.':
