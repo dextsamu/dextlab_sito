@@ -13,6 +13,16 @@
      rispettano senza bisogno di ricaricare. */
   const menoMoto = window.matchMedia('(prefers-reduced-motion: reduce)');
 
+  /* Animazioni ferme fuori schermo. Le sezioni hanno animazioni CSS infinite
+     (orbite, anelli, mappa dell'hero, titoli in gradiente) che giravano per
+     tutta la visita anche senza nessuno a guardarle: ridisegni a ogni
+     fotogramma. Con .fuori-vista lo stile le mette in pausa (style.css). */
+  const vista = new IntersectionObserver(
+    (voci) => voci.forEach((v) => v.target.classList.toggle('fuori-vista', !v.isIntersecting)),
+    { rootMargin: '100px 0px' }
+  );
+  document.querySelectorAll('section, footer').forEach((s) => vista.observe(s));
+
   /* hero mouse spotlight */
   const hero = document.getElementById('hero');
   const heroSpot = document.getElementById('heroSpot');
@@ -129,8 +139,12 @@
   }));
   // Il ciclo è più alto della finestra di 300px, così il salto da sotto a sopra
   // avviene fuori dallo schermo e non si vede mai un esagono teletrasportarsi.
-  let ciclo = window.innerHeight + 300;
+  // Calcolato alla prima necessità e non all'avvio: leggere innerHeight mentre
+  // la pagina è ancora in costruzione costringeva il browser a impaginare
+  // tutto dentro lo script (Lighthouse: reflow forzato da 418ms).
+  let ciclo = 0;
   const muoviAlveare = () => {
+    if (!ciclo) ciclo = window.innerHeight + 300;
     const y = window.scrollY;
     for (const s of esagoni) {
       // Modulo positivo: in JS (-5 % 3) fa -2, e un esagono con offset negativo
@@ -200,22 +214,40 @@
   };
   if (nastro && !menoMoto.matches) {
     nastro.classList.add('a-mano');
-    misuraNastro();
+    // Misurato la prima volta che si vede, non all'avvio: il nastro sta in una
+    // sezione lontana, e leggerne la larghezza costringerebbe il browser a
+    // impaginarla subito (le sezioni lontane si impaginano solo quando servono).
+    let nastroMisurato = false;
     window.addEventListener('resize', misuraNastro, { passive: true });
+    let nastroRaf = null;
     const giraNastro = () => {
       // Se il movimento ridotto viene attivato a pagina aperta si restituisce il
       // nastro al CSS invece di continuare a spingerlo.
       if (menoMoto.matches) {
         nastro.classList.remove('a-mano');
         nastro.style.transform = '';
+        nastroRaf = null;
         return;
       }
       nastroPos = (nastroPos + 0.35 + spintaNastro * 0.14) % nastroCiclo;
       nastro.style.transform = 'translateX(' + -nastroPos.toFixed(1) + 'px)';
       spintaNastro *= 0.9;
-      requestAnimationFrame(giraNastro);
+      nastroRaf = requestAnimationFrame(giraNastro);
     };
-    requestAnimationFrame(giraNastro);
+    // Gira solo quando si vede: prima il ciclo restava acceso a ogni
+    // fotogramma per tutta la visita, anche con il nastro fuori schermo.
+    new IntersectionObserver(([voce]) => {
+      if (voce.isIntersecting) {
+        if (!nastroMisurato) {
+          misuraNastro();
+          nastroMisurato = true;
+        }
+        if (nastroRaf === null) nastroRaf = requestAnimationFrame(giraNastro);
+      } else if (nastroRaf !== null) {
+        cancelAnimationFrame(nastroRaf);
+        nastroRaf = null;
+      }
+    }).observe(nastro);
   }
 
   /* Tempo di risposta nel pannello del footer: quello vero di questa richiesta,
@@ -508,9 +540,13 @@
      - canvas invece di quindici nodi animati nel DOM;
      - densità proporzionale all'area, quindi su telefono sono un terzo;
      - disegno fermo quando la scheda non è visibile;
-     - niente del tutto con movimento ridotto attivo. */
+     - niente del tutto con movimento ridotto attivo;
+     - niente su schermi stretti: a quella misura si vedeva appena, e un
+       disegno a ogni fotogramma su tutto lo schermo è batteria spesa per niente;
+     - 30 fotogrammi al secondo, e partenza solo a caricamento finito. */
   const tele = document.getElementById('bgTraces');
-  if (tele && !menoMoto.matches) {
+  const schermoStretto = window.matchMedia('(max-width: 780px)').matches;
+  if (tele && !menoMoto.matches && !schermoStretto) {
     const ctx = tele.getContext('2d');
     const PASSO = 54; // combacia con background-size di .bg-grid
     const TINTE = ['84,201,200', '139,216,158', '63,169,214'];
@@ -591,6 +627,12 @@
     };
 
     const disegna = (ora) => {
+      // Un fotogramma su due: una traccia avanza di mezzo pixel per fotogramma,
+      // e fra 30 e 60 fps la differenza non si vede, il costo sì.
+      if (ultimo && ora - ultimo < 30) {
+        raf = requestAnimationFrame(disegna);
+        return;
+      }
       const dt = ultimo ? Math.min(0.05, (ora - ultimo) / 1000) : 0;
       ultimo = ora;
       ctx.clearRect(0, 0, W, H);
@@ -664,7 +706,14 @@
     };
 
     dimensiona();
-    avvia();
+    // Parte a caricamento finito e in un momento di quiete: prima disegnava già
+    // durante il primo rendering e gli contendeva il thread.
+    const parti = () =>
+      'requestIdleCallback' in window
+        ? requestIdleCallback(avvia, { timeout: 2000 })
+        : setTimeout(avvia, 1000);
+    if (document.readyState === 'complete') parti();
+    else window.addEventListener('load', parti, { once: true });
 
     let attesa = null;
     window.addEventListener('resize', () => {

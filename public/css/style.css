@@ -2220,3 +2220,43 @@ table.gd-norma tbody tr:last-child td{border-bottom:0}
   .work-proof>div,.lp-proofbar>div{grid-template-columns:1fr auto;align-items:center;border-right:0;border-bottom:1px solid var(--border)}
   .work-proof>div:last-child,.lp-proofbar>div:last-child{border-bottom:0}
 }
+
+/* ---------- budget di movimento ----------
+   Lighthouse su mobile misurava 1,5s di blocco del thread principale, quasi
+   tutto stile, layout e disegno di animazioni infinite: lo script pesava 0,4s.
+   Due regole, senza cambiare l'aspetto da fermo:
+   1. fuori schermo ogni animazione è in pausa (main.js mette .fuori-vista su
+      sezioni e footer che non si vedono). !important perché le regole delle
+      singole animazioni usano lo shorthand, che rimette play-state a running;
+   2. su telefono lo sfondo resta fermo sul primo fotogramma: aurora, bagliori
+      ed esagoni conservano forma e sfumature, la linea di scansione sparisce
+      come già col movimento ridotto. Fermi anche i due casi che il browser non
+      sa delegare alla GPU e ridisegna a ogni fotogramma: lo scorrere del colore
+      nei titoli .grad (anima background-position; il gradiente resta) e
+      l'ingresso della griglia (anima background-size su tutto lo schermo,
+      proprio durante il caricamento: la griglia compare già posata). */
+.fuori-vista *,.fuori-vista *::before,.fuori-vista *::after{animation-play-state:paused!important}
+@media (max-width:780px){
+  .bg-aurora,.glow-1,.glow-2,.esa,.hex,.grad{animation-play-state:paused}
+  .bg-grid,.bg-alveare{animation:none}
+  .bg-scan{display:none}
+  /* Il costo vero era qui: filter:blur da 90-130px su elementi grandi quanto lo
+     schermo, più il backdrop-filter degli esagoni. Misurato: TBT mobile da
+     ~900ms a ~60ms togliendoli. Gli aloni sono già sfumature radiali e restano
+     morbidi anche senza sfocatura; l'aurora, che è un gradiente conico e senza
+     sfocatura sembrerebbe una girandola, diventa una sfumatura radiale con gli
+     stessi colori. */
+  .bg-glow{filter:none}
+  .bg-aurora{filter:none;background:radial-gradient(circle,rgba(84,201,200,.22),rgba(139,216,158,.08) 45%,transparent 70%)}
+  .hex{backdrop-filter:none}
+}
+/* 3. Le sezioni sotto la prima schermata si impaginano e si disegnano solo
+      quando ci si avvicina: il task più lungo del caricamento era il primo
+      rendering di tutta la pagina. Esclusi l'hero, che è la prima schermata, e
+      il configuratore: content-visibility porta con sé il contenimento di
+      layout e paint, che ancorerebbe alla sezione invece che alla finestra la
+      sua barra fissa del prezzo (mobile) e il riquadro sticky. Le letture di
+      layout all'avvio che toccavano sezioni lontane (il nastro dello stack)
+      sono state spostate in main.js, altrimenti forzerebbero proprio il
+      rendering che qui si rimanda. */
+section[id]:not(#hero):not(#preventivo),footer{content-visibility:auto;contain-intrinsic-size:auto 900px}
