@@ -263,6 +263,24 @@
     "Dipende dall'obiettivo: una landing page parte da poche centinaia di euro, una web app su misura cresce in base alle funzioni. Ti do sempre un preventivo chiaro e fisso prima di iniziare, senza sorprese.":
       'It depends on the goal: a landing page starts from a few hundred euros, a custom web app grows with features. I always give a clear, fixed quote before starting, no surprises.',
     'Quanto tempo serve?': 'How long does it take?',
+    // Le FAQ vere stanno nel database (pannello FAQ): qui il loro testo attuale.
+    // Le voci col testo di riserva di content.ts restano per il sito senza FAQ.
+    "Dipende dall'obiettivo: una landing page è un lavoro di pochi giorni, una web app su misura cresce in base alle funzioni. Ti do sempre un preventivo chiaro e fisso prima di iniziare, senza sorprese.":
+      'It depends on the goal: a landing page takes a few days of work, a custom web app grows with its features. I always give a clear, fixed quote before starting, no surprises.',
+    'Per un sito vetrina il primo rilascio arriva in circa una settimana; i progetti su misura richiedono qualche settimana in più. La data è scritta nel preventivo, prima di iniziare.':
+      'For a showcase site the first release arrives in about a week; custom projects take a few more weeks. The date is written in the quote, before we start.',
+    'Come si parte?': 'How do we start?',
+    "Con una call gratuita di mezz'ora: mi racconti l'attività e cosa vuoi ottenere. Se hai già logo, foto o testi portali, altrimenti ne parliamo lì. Entro 24 ore ricevi un preventivo scritto e fisso, e non c'è nessun impegno finché non firmi.":
+      'With a free half-hour call: you tell me about your business and what you want to achieve. If you already have a logo, photos or copy, bring them; if not, we talk it through. Within 24 hours you get a fixed written quote, with no commitment until you sign.',
+    'Il sito è a norma GDPR?': 'Is the site GDPR compliant?',
+    "Sì, è parte del lavoro: banner cookie solo se il sito usa cookie che lo richiedono, e allora funziona davvero; informativa scritta sul trattamento reale; registro dei trattamenti. Se ti serve, anche l'incarico di DPO esterno.":
+      'Yes, it is part of the job: a cookie banner only if the site uses cookies that require one, and then it really works; a privacy notice written for the actual processing; a record of processing activities. If you need it, I can also act as external DPO.',
+    'Dominio e hosting chi li gestisce?': 'Who manages domain and hosting?',
+    'Dipende dal progetto. Chi li gestisce e quanto costano ogni anno lo trovi scritto nel preventivo, prima di iniziare: nessun costo che scopri dopo.':
+      'It depends on the project. Who manages them and what they cost each year is written in the quote, before we start: no costs you find out later.',
+    'Posso vedere dei lavori già fatti?': 'Can I see some past work?',
+    'Sì. Nella sezione Lavori ci sono solo siti veri e online, ognuno con il link per aprirlo e controllare di persona.':
+      'Yes. The Work section only shows real, live sites, each with a link to open it and check for yourself.',
     'Una landing è pronta in pochi giorni, un sito vetrina in un paio di settimane, i progetti su misura in qualche settimana in più. La data te la do prima di iniziare e la rispetto.':
       'A landing page is ready in a few days, a showcase site in a couple of weeks, custom projects in a few weeks more. I give you the date before starting and I stick to it.',
     'Posso modificare il sito dopo la consegna?': 'Can I edit the site after delivery?',
