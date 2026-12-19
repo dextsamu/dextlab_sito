@@ -53,6 +53,8 @@ function etichette(tags: string): string[] {
     ))}
   </div>
 
+  {/* La prima schermata è l'elemento più grande della prima vista (su mobile
+      Lighthouse la prende come LCP): fetchpriority la scarica prima del resto. */}
   {lavori.map((l, i) => (
     <div class="siti-panel" data-siti-panel hidden={i > 0}>
       <a
@@ -72,6 +74,7 @@ function etichette(tags: string): string[] {
           width="1200"
           height="750"
           loading={i === 0 ? 'eager' : 'lazy'}
+          fetchpriority={i === 0 ? 'high' : undefined}
           decoding="async"
         />
       </a>
