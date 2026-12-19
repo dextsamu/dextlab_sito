@@ -273,10 +273,7 @@
     // La chiave comprende "Dext Lab — " perché il nodo di testo del footer parte
     // dopo lo <span> dell'anno: senza il prefisso non combacia e resta in italiano.
     'Dext Lab — Tecnologia e design su misura.': 'Dext Lab — Tailor-made technology and design.',
-    // cookie — è un avviso, non un consenso: vedi CookieBanner.astro
-    'Questo sito non imposta cookie sulle pagine pubbliche: nessun consenso da chiedere. Dettagli nella':
-      'This site sets no cookies on its public pages: there is no consent to ask for. Details in the',
-    'Privacy Policy': 'Privacy Policy', 'Ho capito': 'Got it',
+    'Privacy Policy': 'Privacy Policy',
     // chat — il primo messaggio non è qui: sta dentro #chatMsgs, che collect()
     // esclude perché contiene testo generato a runtime.
     'Risposte rapide': 'Quick answers',
@@ -358,8 +355,6 @@
     'Le pagine pubbliche di questo sito non impostano nessun cookie.': 'The public pages of this website do not set any cookies.',
     "Niente cookie di analisi, niente cookie di profilazione, nessun servizio di terze parti che li imposti per conto suo: per questo non c'è nessun consenso da chiedere e nessun banner che lo chieda.": 'There are no analytics or profiling cookies and no third-party service sets them independently; therefore no consent or consent banner is required.',
     "Cookie tecnici esistono solo nell'area riservata, dopo un accesso: servono a mantenere la sessione e a proteggere i form da richieste non autorizzate. Senza di essi il pannello non potrebbe funzionare, e riguardano soltanto chi vi accede.": 'Technical cookies exist only in the restricted area after sign-in. They maintain the session and protect forms against unauthorised requests. The dashboard could not work without them, and they only concern authorised users.',
-    "L'avviso che compare in fondo alla prima visita non è una richiesta di consenso: è solo un avviso, e la sua chiusura viene ricordata nell'archivio locale del browser (": 'The notice shown at the bottom of the first visit is not a consent request. It is only a notice, and dismissing it is remembered in the browser’s local storage (',
-    '), che non è un cookie. Per rivederlo occorre cancellare i dati del sito, non i cookie.': '), which is not a cookie. To see it again, clear the website data rather than the cookies.',
     // termini
     'Termini e Condizioni': 'Terms and Conditions',
     '1. Oggetto': '1. Scope',

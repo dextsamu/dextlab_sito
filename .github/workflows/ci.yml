@@ -2259,6 +2259,9 @@ jobs:
       # consenso per «cookie di analisi» che non esistono in nessuna riga del
       # codice, con un pulsante Rifiuta che non poteva rifiutare niente. Chiedere
       # un consenso che non serve insegna a premere Accetta senza leggere.
+      # Poi era rimasto un avviso con un solo pulsante, che copriva il fondo dello
+      # schermo per dire una cosa che l'informativa dice già. Senza cookie non c'è
+      # niente da mostrare in sovrimpressione: il banner non c'è più.
       - name: Nessun cookie sulle pagine pubbliche, e l'informativa lo dice
         run: |
           fail=0
@@ -2291,33 +2294,31 @@ jobs:
             && { echo "::error::è tornata l'istruzione di cancellare i cookie, che non cambia la scelta"; fail=1; } \
             || echo "  ok    nessuna istruzione inefficace sui cookie"
 
-          # 3. Il banner non chiede un consenso che non serve, e non resta un
-          #    pulsante che non può fare niente.
+          # 3. Senza cookie non serve nessun avviso: niente banner, niente
+          #    pulsante che non può fare niente, niente traccianti. Se un giorno
+          #    arriva un'analisi, torna un banner di consenso VERO e questa
+          #    guardia va riscritta insieme a lui.
           home=$(curl -s http://127.0.0.1:4321/)
-          grep -qF 'cookieReject' <<<"$home" \
-            && { echo "::error::è tornato un pulsante «Rifiuta» senza niente da rifiutare"; fail=1; } \
-            || echo "  ok    il banner non chiede consenso"
+          for assente in 'id="cookie"' 'cookieAccept' 'cookieReject'; do
+            grep -qF "$assente" <<<"$home" \
+              && { echo "::error::la home contiene ancora $assente: senza cookie non serve un banner"; fail=1; } \
+              || echo "  ok    niente $assente"
+          done
           for tracciante in gtag googletagmanager google-analytics plausible umami matomo; do
             if grep -qF "$tracciante" <<<"$home"; then
-              echo "::error::la home carica $tracciante mentre il banner dice che non ci sono cookie: servono consenso e banner veri"
+              echo "::error::la home carica $tracciante mentre l'informativa dice che non ci sono cookie: servono consenso e banner veri"
               fail=1
             fi
           done
           echo "  ok    nessun tracciante caricato"
 
-          # 4. Il testo del banner deve avere la sua traduzione. La chiave in
-          #    i18n.js è il nodo di testo servito, con trim(): riscrivere la frase
-          #    nel componente senza toccare il dizionario lascia il banner in
-          #    italiano per chi legge in inglese, e nulla lo segnala. Il confronto è
-          #    sull'HTML servito e non sul sorgente, perché è quello che il
-          #    dizionario incontra a runtime.
-          nodo=$(python3 -c "import re,sys;h=sys.stdin.read();m=re.search(r'id=\"cookie\" hidden>\s*<p>(.*?)<a ',h,re.S);print(re.sub(r'<!--.*?-->','',m.group(1),flags=re.S).strip() if m else '')" <<<"$home")
-          if [ -z "$nodo" ]; then
-            echo "::error::testo del banner non trovato nell'HTML servito"; fail=1
-          elif grep -qF "'$nodo'" public/js/i18n.js; then
-            echo "  ok    il testo del banner ha la sua traduzione"
+          # 4. Nemmeno l'archivio locale: il banner ricordava la chiusura in
+          #    localStorage (dl_cookie). Senza banner quella scrittura non ha
+          #    motivo di esistere, e l'informativa non la dichiara più.
+          if grep -qF 'dl_cookie' public/js/main.js; then
+            echo "::error::main.js scrive ancora dl_cookie nel browser, senza un banner da ricordare"; fail=1
           else
-            echo "::error::il testo del banner non ha una traduzione in i18n.js: «$nodo»"; fail=1
+            echo "  ok    nessuna scrittura dl_cookie"
           fi
 
           # 5. Telegram è un destinatario dei dati: se le notifiche sono accese

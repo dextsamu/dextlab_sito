@@ -497,29 +497,6 @@
     });
   }
 
-  /* avviso cookie — non un consenso: vedi CookieBanner.astro per il perché.
-     Il valore salvato dice solo «visto»: non c'è nulla da acconsentire, quindi
-     non c'è più una distinzione fra accettato e rifiutato da ricordare. */
-  const cookie = document.getElementById('cookie');
-  const cookieOk = document.getElementById('cookieAccept');
-  if (cookie && cookieOk) {
-    let visto = null;
-    try {
-      visto = localStorage.getItem('dl_cookie');
-    } catch (e) {}
-    if (!visto) {
-      cookie.hidden = false;
-      requestAnimationFrame(() => cookie.classList.add('show'));
-    }
-    cookieOk.addEventListener('click', () => {
-      try {
-        localStorage.setItem('dl_cookie', 'visto');
-      } catch (e) {}
-      cookie.classList.remove('show');
-      setTimeout(() => (cookie.hidden = true), 400);
-    });
-  }
-
   /* sfondo: tracce di segnale sulle linee della griglia
      ---------------------------------------------------
      Le tracce nascono sulle stesse linee di .bg-grid (passo 54px) e scorrono
