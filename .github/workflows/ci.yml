@@ -1248,10 +1248,10 @@ jobs:
             else echo "  ok    $n chiavi $nome, tutte diverse"; fi
           done
 
-          # La nuova hero non duplica il listino: invita a scrivere o a vedere
-          # i lavori. Verifichiamo i link nel suo HTML e le destinazioni reali.
+          # La nuova hero non duplica il listino: porta al configuratore o
+          # ai lavori. Verifichiamo i link nel suo HTML e le destinazioni reali.
           hero=$(python3 -c 'import re,sys; h=sys.stdin.read(); m=re.search(r"<section\b[^>]*\bid=\"hero\"[^>]*>(.*?)</section>", h, re.S); print(m.group(1) if m else "")' <<<"$html")
-          for destinazione in contatti portfolio; do
+          for destinazione in preventivo portfolio; do
             if grep -qF "href=\"#$destinazione\"" <<<"$hero" && grep -qF "id=\"$destinazione\"" <<<"$html"; then
               echo "  ok    azione hero verso $destinazione e destinazione presenti"
             else

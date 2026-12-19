@@ -380,6 +380,38 @@ h1,h2,h3{font-family:'Space Grotesk',sans-serif;font-weight:600;line-height:1.1;
 @keyframes packetTwo{0%{transform:translate(0,0);opacity:0}15%{opacity:1}80%{opacity:1}100%{transform:translate(172px,48px);opacity:0}}
 @keyframes packetThree{0%{transform:translate(0,0);opacity:0}15%{opacity:1}80%{opacity:1}100%{transform:translate(44px,174px);opacity:0}}
 
+/* Pannello dell'hero con i siti veri (HeroSistema.astro): stesso vetro della
+   mappa dei servizi, che resta come ripiego quando non ci sono lavori. */
+.hero-siti{padding:10px 10px 4px}
+.siti-nav{position:relative;z-index:2;display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;padding-bottom:10px}
+.siti-tab{
+  min-width:0;padding:10px 12px;text-align:left;font:inherit;color:var(--text);cursor:pointer;
+  border:1px solid var(--border);border-radius:12px;background:var(--surface);
+  transition:border-color .2s,background .2s;
+}
+.siti-tab strong{display:block;font-family:'Space Grotesk',sans-serif;font-size:.86rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.siti-tab small{display:block;margin-top:2px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.66rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.siti-tab:hover{border-color:rgba(84,201,200,.35)}
+.siti-tab.is-active{border-color:var(--border-2);background:rgba(139,216,158,.06)}
+.siti-tab:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.siti-screen{position:relative;z-index:2;display:block;overflow:hidden;border:1px solid var(--border);border-radius:16px;background:#070d19}
+.siti-bar{
+  display:flex;align-items:center;gap:12px;padding:9px 12px;border-bottom:1px solid var(--border);background:#0d1426;
+  font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.68rem;color:var(--muted);
+}
+.siti-screen img{display:block;width:100%;height:auto;aspect-ratio:1200/750;object-fit:cover;object-position:top;transition:transform .6s var(--ease)}
+.siti-screen:hover img{transform:scale(1.015)}
+.hero-siti .hero-tech-foot a{color:var(--cyan);white-space:nowrap}
+.siti-tags small{font-size:inherit}
+.siti-tags small+small::before{content:"·";margin:0 .6em}
+@media (max-width:560px){
+  .siti-tab{padding:9px 10px}
+  .siti-tab strong{white-space:normal;font-size:.78rem;line-height:1.2}
+  .siti-tab small{display:none}
+  .siti-tags small:nth-child(n+2){display:none}
+}
+
+
 /* La prima domanda del configuratore, nell'hero. Il riquadro ha un fondo
    appena più chiaro perché è l'unica cosa cliccabile della schermata insieme ai
    due bottoni: deve leggersi come uno strumento, non come del testo. */

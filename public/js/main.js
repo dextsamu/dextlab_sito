@@ -34,6 +34,46 @@
     });
   }
 
+  /* Siti dell'hero
+     ---------------
+     Senza JavaScript si vede il primo sito, con il suo link: basta. Con lo
+     script le voci diventano schede, con frecce, Home ed End da tastiera. Gli
+     id hanno un prefisso loro per non scontrarsi con quelli della vetrina. */
+  document.querySelectorAll('[data-hero-siti]').forEach((box) => {
+    const nav = box.querySelector('.siti-nav');
+    const tabs = [...box.querySelectorAll('[data-siti-tab]')];
+    const panels = [...box.querySelectorAll('[data-siti-panel]')];
+    if (!nav || tabs.length !== panels.length) return;
+    nav.setAttribute('role', 'tablist');
+    const activate = (index, moveFocus) => {
+      const next = (index + tabs.length) % tabs.length;
+      tabs.forEach((tab, i) => {
+        const active = i === next;
+        tab.id = `siti-tab-${i + 1}`;
+        panels[i].id = `siti-panel-${i + 1}`;
+        tab.setAttribute('role', 'tab');
+        tab.setAttribute('aria-selected', String(active));
+        tab.setAttribute('aria-controls', panels[i].id);
+        tab.tabIndex = active ? 0 : -1;
+        tab.classList.toggle('is-active', active);
+        panels[i].setAttribute('role', 'tabpanel');
+        panels[i].setAttribute('aria-labelledby', tab.id);
+        panels[i].hidden = !active;
+      });
+      if (moveFocus) tabs[next].focus();
+    };
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => activate(index, false));
+      tab.addEventListener('keydown', (event) => {
+        const keys = { ArrowRight: index + 1, ArrowDown: index + 1, ArrowLeft: index - 1, ArrowUp: index - 1, Home: 0, End: tabs.length - 1 };
+        if (!(event.key in keys)) return;
+        event.preventDefault();
+        activate(keys[event.key], true);
+      });
+    });
+    activate(0, false);
+  });
+
   /* Vetrina lavori
      ---------------
      I pannelli sono tutti nel documento e restano tali senza JavaScript. Quando

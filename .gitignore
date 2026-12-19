@@ -29,3 +29,6 @@ _dext_pgpass.txt
 # --- legacy / generati locali ---
 config.php
 graphify-out/
+
+# --- critiche e mockup di design (impeccable) ---
+.impeccable/

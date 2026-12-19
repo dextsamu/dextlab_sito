@@ -16,6 +16,9 @@
     'Siti web, web app ed': 'Websites, web apps and', 'e-commerce': 'e-commerce',
     'su misura. Senza template, senza agenzie.': 'made to measure. No templates, no agencies.',
     'Iniziamo un progetto': "Let's start a project", 'Scopri i servizi': 'Explore services',
+    // Il pannello dell'hero con i siti veri (HeroSistema.astro).
+    'Chiedi un preventivo': 'Request a quote', 'Siti in produzione': 'Sites in production',
+    'Scegli un sito': 'Choose a site',
     'Guarda i lavori': 'View the work', 'Progetto in evidenza': 'Featured project',
     'online': 'online', 'per una risposta': 'for a reply',
     'Fisso': 'Fixed', 'il preventivo scritto': 'the written quote',

@@ -98,7 +98,7 @@ const structuredData = graficoJsonLd([
       che porta a niente è peggio di una voce in meno. */}
   <Nav mostraRecensioni={content.reviews.length > 0} mostraDpo={mostraDpo} mostraLavori={content.works.length > 0} />
   <Indice voci={sezioni} />
-  <Hero types={content.types} />
+  <Hero types={content.types} lavori={content.works} />
   <Servizi mostraDpo={mostraDpo} />
   <Portfolio lavori={content.works} />
   <Showcase />

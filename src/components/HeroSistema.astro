@@ -1,0 +1,85 @@
+---
+/**
+ * Il pannello a destra dell'hero: i siti veri, a schede.
+ *
+ * Prima qui c'era una mappa dei servizi (HeroTech), che era decorazione: diceva
+ * «siti, app, e-commerce» con un disegno, e il visitatore doveva arrivare alla
+ * sezione Lavori per vedere che dietro c'erano progetti online. Adesso la prima
+ * schermata mostra direttamente la prova, nello stesso pannello di vetro.
+ *
+ * Le stesse regole del portfolio: solo lavori dal database, solo quelli con una
+ * schermata, e ogni scheda porta al sito vero. Se non ce n'è nessuno, chi chiama
+ * mostra di nuovo la mappa dei servizi invece di un pannello vuoto.
+ */
+import type { WorkItem } from '../lib/content.ts';
+
+interface Props {
+  lavori: (WorkItem & { figura: string })[];
+}
+
+const { lavori } = Astro.props;
+
+/** L'host senza «www.», come nel portfolio. */
+function dominio(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return url;
+  }
+}
+
+/** Le prime due etichette: nel pannello piccolo ne stanno due, non quattro. */
+function etichette(tags: string): string[] {
+  return tags
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean)
+    .slice(0, 2);
+}
+---
+
+<div class="hero-tech hero-siti" data-hero-siti>
+  <div class="hero-tech-head">
+    <span>Siti in produzione</span>
+    <span class="hero-tech-status"><i></i> operativo</span>
+  </div>
+
+  <div class="siti-nav" aria-label="Scegli un sito">
+    {lavori.map((l, i) => (
+      <button class:list={['siti-tab', { 'is-active': i === 0 }]} type="button" data-siti-tab>
+        <strong>{l.title}</strong>
+        <small>{dominio(l.url)}</small>
+      </button>
+    ))}
+  </div>
+
+  {lavori.map((l, i) => (
+    <div class="siti-panel" data-siti-panel hidden={i > 0}>
+      <a
+        class="siti-screen"
+        href={l.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={`Apri il sito ${l.title} in una nuova scheda`}
+      >
+        <span class="siti-bar" aria-hidden="true">
+          <span class="work-browser-dots"><i></i><i></i><i></i></span>
+          <span>https://{dominio(l.url)}</span>
+        </span>
+        <img
+          src={l.figura}
+          alt={`Schermata del sito ${l.title}`}
+          width="1200"
+          height="750"
+          loading={i === 0 ? 'eager' : 'lazy'}
+          decoding="async"
+        />
+      </a>
+      <div class="hero-tech-foot">
+        {/* Una voce per etichetta: il dizionario EN traduce nodo per nodo. */}
+        <span class="siti-tags">{etichette(l.tags).map((t) => <small>{t}</small>)}</span>
+        <a href={l.url} target="_blank" rel="noopener noreferrer">Apri il sito <span aria-hidden="true">↗</span></a>
+      </div>
+    </div>
+  ))}
+</div>
