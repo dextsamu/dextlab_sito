@@ -113,9 +113,12 @@ const conFigura = lavori.map((l) => {
             ))}
           </div>
 
-          <ul class="work-stage" aria-live="polite">
+          {/* div e non ul/li: il JS trasforma ogni voce in un pannello a schede
+              (role="tabpanel"), ruolo che un <li> non può avere — e una lista
+              senza listitem non è più una lista. Segnalato da Lighthouse a11y. */}
+          <div class="work-stage" aria-live="polite">
             {conFigura.map((l, i) => (
-              <li class="lavoro">
+              <div class="lavoro">
                 <a
                   class="work-preview"
                   href={l.url}
@@ -182,9 +185,9 @@ const conFigura = lavori.map((l) => {
                     )}
                   </div>
                 </div>
-              </li>
+              </div>
             ))}
-          </ul>
+          </div>
         </div>
       )
     }

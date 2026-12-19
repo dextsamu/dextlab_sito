@@ -68,7 +68,7 @@ const risultati = [
         </div>
 
         {risultati.map((voce, i) => (
-          <article
+          <div
             class:list={['impact-panel', { 'is-active': i === 0 }]}
             role="tabpanel"
             id={`impact-panel-${voce.id}`}
@@ -93,7 +93,7 @@ const risultati = [
                 <p>{voce.risultato}</p>
               </div>
             </div>
-          </article>
+          </div>
         ))}
       </div>
     </div>
