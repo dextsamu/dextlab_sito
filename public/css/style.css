@@ -85,19 +85,6 @@ h1,h2,h3{font-family:'Space Grotesk',sans-serif;font-weight:600;line-height:1.1;
 }
 @keyframes gradFlow{0%,100%{background-position:0% center}50%{background-position:100% center}}
 
-/* intro loader */
-.loader{
-  position:fixed;inset:0;z-index:1000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;
-  background:var(--bg);animation:loaderOut .5s var(--ease) 1s forwards;
-}
-.loader.hide{opacity:0;visibility:hidden;transition:opacity .5s var(--ease),visibility .5s}
-.loader-logo{width:170px;height:auto;animation:loaderPulse 1.4s ease-in-out infinite}
-.loader-bar{width:160px;height:3px;border-radius:3px;background:var(--surface-2);overflow:hidden}
-.loader-bar span{display:block;height:100%;width:40%;border-radius:3px;background:var(--grad);animation:loaderSlide 1.1s var(--ease) infinite}
-@keyframes loaderPulse{0%,100%{opacity:.55;transform:scale(.97)}50%{opacity:1;transform:scale(1)}}
-@keyframes loaderSlide{0%{transform:translateX(-120%)}100%{transform:translateX(320%)}}
-@keyframes loaderOut{to{opacity:0;visibility:hidden}}
-
 /* hero mouse spotlight */
 .hero-spot{
   position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;transition:opacity .5s var(--ease);
@@ -1819,19 +1806,9 @@ html[data-js="on"] .impact-panel+.impact-panel{margin-top:0;padding-top:0;border
 .js .about-text.reveal{transform:translateX(32px)}
 .js .config.reveal{transform:translateY(-26px)}
 
-/* C · l'ingresso dell'hero è una sequenza, non un blocco.
-   Trentotto comparse identiche non fanno colpo; il primo secondo e mezzo sì, se
-   le cose arrivano nell'ordine in cui si leggono. Sono solo ritardi sulla
-   transizione che c'era già: nessuna animazione nuova, nessun costo in più.
-   Vale solo per l'hero, che è l'unico blocco visibile all'ingresso — sulle
-   sezioni sotto lo scaglionamento lo fa già l'osservatore. */
-.js .hero .reveal{transition-delay:var(--ordine,0s)}
-.js .hero-badge{--ordine:.05s}
-.js .hero-title{--ordine:.16s}
-.js .hero-sub{--ordine:.30s}
-.js .hero-actions{--ordine:.40s}
-.js .hero-proof{--ordine:.50s}
-.js .hero-tech{--ordine:.26s}
+/* L'hero NON usa .reveal: è il primo contenuto visibile e il suo titolo è
+   l'elemento LCP. Nasconderlo finché main.js non gira ritardava la prima
+   lettura di oltre un secondo; le comparse restano per le sezioni sotto. */
 
 .js .reveal.in{opacity:1;transform:none}
 
@@ -1914,10 +1891,6 @@ html[data-js="on"] .impact-panel+.impact-panel{margin-top:0;padding-top:0;border
   /* La specificità deve pareggiare quella di .js .reveal, altrimenti con
      movimento ridotto le sezioni resterebbero a opacity:0. */
   .js .reveal{opacity:1;transform:none}
-  /* La regola qui sopra azzera la durata ma non il ritardo: senza questa riga i
-     blocchi dell'hero comparirebbero comunque a scaglioni fino a mezzo secondo,
-     che è movimento. */
-  .js .hero .reveal{transition-delay:0s}
   .tech-links circle,.tech-scan::before,.tech-scan::after,.tech-core::before,.tech-service,.tech-packet{animation:none}
   /* Il filetto di cucitura resta disegnato: è una riga di grafica, non è
      l'animazione. Senza questa riga con movimento ridotto scomparirebbe del

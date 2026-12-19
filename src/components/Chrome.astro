@@ -1,6 +1,6 @@
 ---
-// Elementi decorativi globali: loader d'ingresso, barra di progresso dello
-// scroll e sfondo animato. Tutti puramente visivi, quindi aria-hidden.
+// Elementi decorativi globali: barra di progresso dello scroll e sfondo
+// animato. Tutti puramente visivi, quindi aria-hidden.
 
 /**
  * Alveare di fondo: posizioni su un reticolo a nido d'ape, non sparse a caso.
@@ -43,11 +43,6 @@ const alveare = Array.from({ length: COLONNE * FILE }, (_, i) => {
   };
 });
 ---
-
-<div class="loader" id="loader" aria-hidden="true">
-  <img src="/assets/logo-h.png" alt="" class="loader-logo" width="400" height="156" />
-  <div class="loader-bar"><span></span></div>
-</div>
 
 <div class="scroll-progress" id="scrollProgress" aria-hidden="true"></div>
 

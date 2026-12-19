@@ -13,15 +13,6 @@
      rispettano senza bisogno di ricaricare. */
   const menoMoto = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  /* intro loader dismiss */
-  const loader = document.getElementById('loader');
-  if (loader) {
-    const hideLoader = () => loader.classList.add('hide');
-    if (document.readyState === 'complete') hideLoader();
-    else window.addEventListener('load', hideLoader);
-    setTimeout(hideLoader, 1600); // fallback
-  }
-
   /* hero mouse spotlight */
   const hero = document.getElementById('hero');
   const heroSpot = document.getElementById('heroSpot');
