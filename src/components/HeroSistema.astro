@@ -12,6 +12,7 @@
  * mostra di nuovo la mappa dei servizi invece di un pannello vuoto.
  */
 import type { WorkItem } from '../lib/content.ts';
+import { immagineLavoroPiccola } from '../lib/assets.ts';
 
 interface Props {
   lavori: (WorkItem & { figura: string })[];
@@ -54,7 +55,8 @@ function etichette(tags: string): string[] {
   </div>
 
   {/* La prima schermata è l'elemento più grande della prima vista (su mobile
-      Lighthouse la prende come LCP): fetchpriority la scarica prima del resto. */}
+      Lighthouse la prende come LCP): fetchpriority la scarica prima del resto,
+      e srcset fa scaricare ai telefoni la versione da 640px quando c'è. */}
   {lavori.map((l, i) => (
     <div class="siti-panel" data-siti-panel hidden={i > 0}>
       <a
@@ -70,6 +72,8 @@ function etichette(tags: string): string[] {
         </span>
         <img
           src={l.figura}
+          srcset={immagineLavoroPiccola(l.url) ? `${immagineLavoroPiccola(l.url)} 640w, ${l.figura} 1200w` : undefined}
+          sizes="(max-width: 880px) min(680px, 100vw - 60px), 540px"
           alt={`Schermata del sito ${l.title}`}
           width="1200"
           height="750"
