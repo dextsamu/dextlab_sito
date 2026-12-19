@@ -94,6 +94,20 @@ export function immagineLavoro(url: string): string | null {
 }
 
 /**
+ * La stessa anteprima larga 640px, se c'è: `<dominio>-640.webp`.
+ *
+ * Serve all'hero, dove la schermata è l'elemento più grande della prima vista
+ * su mobile: scaricare 1200px per mostrarne 350 pesava sul caricamento. È
+ * facoltativa — senza, il browser usa quella grande e basta. Il suffisso non
+ * entra nella numerazione delle schermate, che si ferma molto prima di 640.
+ */
+export function immagineLavoroPiccola(url: string): string | null {
+  const base = nomeDaIndirizzo(url);
+  if (!base) return null;
+  return figuraLavoro(`${base}-640`);
+}
+
+/**
  * Le schermate in più che stanno sulla pagina del lavoro, per convenzione
  * `<dominio>-1`, `<dominio>-2`, … nella stessa cartella dell'anteprima.
  *

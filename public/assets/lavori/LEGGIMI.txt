@@ -18,6 +18,13 @@ quello vecchio rimasto in cache.
 Proporzione consigliata 16:10, larghezza 800-1200px. Il riquadro ritaglia dal
 bordo alto, così l'intestazione del sito resta visibile.
 
+Facoltativa: la stessa anteprima larga 640px, con il suffisso -640:
+
+    esempio.webp      ->  esempio-640.webp
+
+La usa il pannello dell'hero sui telefoni, dove scaricare 1200px per mostrarne
+350 rallenta la prima schermata. Senza, si usa quella grande.
+
 
 Le schermate della pagina del lavoro
 ------------------------------------
