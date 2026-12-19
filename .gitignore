@@ -8,6 +8,7 @@ deploy-docker/.env
 node_modules/
 dist/
 .astro/
+.npm-cache/
 
 # --- runtime / generati ---
 # BACKUP_DIR punta qui per impostazione predefinita

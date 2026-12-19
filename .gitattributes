@@ -1,0 +1,15 @@
+# Line ending unici: LF nel repo e nel working tree, anche su Windows.
+# Senza questo, un checkout con editor/tool che scrivono CRLF fa risultare
+# "modificati" centinaia di file senza differenze reali, e blocca git pull.
+* text=auto eol=lf
+
+# Binari: mai toccati.
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary
+*.ico   binary
+*.woff  binary
+*.woff2 binary
+*.pdf   binary
