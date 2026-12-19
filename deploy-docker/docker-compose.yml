@@ -86,7 +86,7 @@ services:
       # SITE_URL) diceva l'uno mentre il browser mostrava l'altro. La regola
       # tocca solo gli host che iniziano con "www.": l'host di prova resta
       # servito com'e'.
-      - "traefik.http.routers.dext.middlewares=dext-www,dext-sec"
+      - "traefik.http.routers.dext.middlewares=dext-www,dext-sec,dext-zip"
       - "traefik.http.middlewares.dext-www.redirectregex.regex=^https?://www\\.(.+)"
       - "traefik.http.middlewares.dext-www.redirectregex.replacement=https://$${1}"
       - traefik.http.middlewares.dext-www.redirectregex.permanent=true
@@ -98,6 +98,11 @@ services:
       # Niente includeSubdomains: webmail.dextlab.it sta da Aruba e non regge HTTPS;
       # con includeSubdomains i browser che hanno visto dextlab.it non la aprono piu'.
       - "traefik.http.middlewares.dext-sec.headers.customResponseHeaders.Permissions-Policy=geolocation=(), microphone=(), camera=()"
+      # Compressione: il server Node non comprime, e senza questa riga HTML, CSS e
+      # JS viaggiavano in chiaro (Lighthouse: ~200KB risparmiabili, style.css da
+      # solo 138KB -> ~35KB). Traefik sceglie brotli/gzip secondo Accept-Encoding
+      # e salta i tipi già compressi (immagini, woff2).
+      - traefik.http.middlewares.dext-zip.compress=true
 
 networks:
   proxy:
