@@ -566,9 +566,12 @@ h1,h2,h3{font-family:'Space Grotesk',sans-serif;font-weight:600;line-height:1.1;
 .eyebrow::before{content:"";width:26px;height:1px;background:var(--grad);flex:0 0 26px}
 /* Peso 680: sta fra i gradini 600 e 700 e prima non era chiedibile. I titoli
    diventano più decisi senza diventare grassetti. */
+/* Stesso 4.4vw dell'h1 dava titoli di sezione grandi quanto il titolo della
+   pagina fra 1000 e 1300px, e più grandi su telefono (minimo 2.15rem contro
+   2.05rem). Ora restano sempre un gradino sotto. */
 .section-head h2{
   position:relative;
-  font-size:clamp(2.15rem,4.4vw,3.3rem);margin-bottom:16px;
+  font-size:clamp(1.8rem,3.4vw,2.9rem);margin-bottom:16px;
   font-variation-settings:'wght' 680;letter-spacing:-.028em;
   /* Nella colonna stretta di .section-head.aperta i titoli lasciavano una sola
      parola sull'ultima riga — «Quello che gira qui / sotto». balance distribuisce
@@ -1081,6 +1084,9 @@ h1,h2,h3{font-family:'Space Grotesk',sans-serif;font-weight:600;line-height:1.1;
 @media (max-width:780px){
   .cfg-sticky{display:flex}
   body:has(.cfg-sticky.on) .chat-widget:not(.open) .chat-launch{display:none}
+  /* Stesso motivo mentre si compila il modulo contatti: il pulsante tondo
+     copriva «Invia messaggio». */
+  body:has(.contact-form:focus-within) .chat-widget:not(.open) .chat-launch{display:none}
 }
 @media (prefers-reduced-motion:reduce){.cfg-sticky{transition:none}}
 
@@ -1244,7 +1250,7 @@ h1,h2,h3{font-family:'Space Grotesk',sans-serif;font-weight:600;line-height:1.1;
   background:rgba(7,12,22,.78)}
 html[data-js="on"] .work-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
 .work-tab{appearance:none;border:0;border-right:1px solid var(--border);background:transparent;
-  color:var(--muted);min-width:0;padding:19px 20px;display:grid;
+  font:inherit;color:var(--muted);min-width:0;padding:19px 20px;display:grid;
   grid-template-columns:auto minmax(0,1fr) auto;gap:13px;align-items:center;text-align:left;
   cursor:pointer;transition:background .3s,color .3s}
 .work-tab:last-child{border-right:0}
@@ -1678,6 +1684,15 @@ html[data-js="on"] .work-nav{display:grid;grid-template-columns:repeat(3,minmax(
 #contatti .field input,#contatti .field textarea{border-radius:10px}
 #contatti .field textarea{min-height:150px;resize:vertical}
 #faq details{border-radius:14px}
+/* Domande allineate a sinistra come le altre sezioni; sopra i 900px il titolo
+   resta fermo a sinistra mentre le domande scorrono a destra. */
+#faq .section-head{margin-left:0;text-align:left}
+#faq .faq{margin:0}
+@media (min-width:900px){
+  #faq .container{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:56px;align-items:start}
+  #faq .section-head{position:sticky;top:110px;margin:0}
+  #faq .faq{max-width:none}
+}
 .footer-links{flex-wrap:wrap;gap:12px 22px}
 @media(max-width:900px){
   #processo .steps{grid-template-columns:repeat(2,minmax(0,1fr));padding-top:0;gap:16px}
@@ -2026,14 +2041,15 @@ table.gd-norma tbody tr:last-child td{border-bottom:0}
 [data-spotlight]>*{position:relative;z-index:1}
 
 /* Codici fantasma: danno un ritmo editoriale alle sezioni senza aggiungere
-   contenuto da leggere. */
+   contenuto da leggere. Numerati nell'ordine in cui le sezioni si incontrano:
+   se cambia l'ordine in Landing.astro, va cambiato anche qui. */
 #processo,#stack,#perche,#preventivo,#faq,#contatti{position:relative;overflow:clip}
 #processo::before,#stack::before,#perche::before,#preventivo::before,#faq::before,#contatti::before{
   position:absolute;right:clamp(20px,7vw,110px);top:44px;color:rgba(151,177,197,.07);
   font:700 clamp(5rem,14vw,11rem)/.8 'Space Grotesk',sans-serif;letter-spacing:-.08em;
   pointer-events:none;z-index:0}
-#processo::before{content:'02'}#stack::before{content:'03'}#perche::before{content:'04'}
-#preventivo::before{content:'05'}#faq::before{content:'06'}#contatti::before{content:'07'}
+#perche::before{content:'01'}#processo::before{content:'02'}#stack::before{content:'03'}
+#preventivo::before{content:'04'}#faq::before{content:'05'}#contatti::before{content:'06'}
 
 /* processo: la tappa attiva è leggibile a colpo d'occhio e risponde al mouse */
 #processo .step{overflow:hidden;box-shadow:0 12px 34px rgba(0,0,0,.12)}
@@ -2086,7 +2102,11 @@ table.gd-norma tbody tr:last-child td{border-bottom:0}
 #recensioni .review:hover{transform:translateY(-8px);box-shadow:0 28px 64px rgba(0,0,0,.28)}
 #faq .faq{position:relative;z-index:2;max-width:900px;counter-reset:faq}
 #faq .faq-item{counter-increment:faq;transition:transform .3s var(--ease),border-color .3s,background .3s}
-#faq .faq-item summary::before{content:counter(faq,decimal-leading-zero);margin-right:18px;color:var(--cyan);
+/* Con il numero davanti, space-between metteva la domanda al centro della
+   riga: la domanda parte dopo il numero e l'icona va in fondo. */
+#faq .faq-item summary{justify-content:flex-start;text-align:left}
+#faq .faq-ico{margin-left:auto}
+#faq .faq-item summary::before{content:counter(faq,decimal-leading-zero);margin-right:2px;color:var(--cyan);
   font:600 .7rem/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em}
 #faq .faq-item:hover{transform:translateX(4px);border-color:var(--border-2)}
 
