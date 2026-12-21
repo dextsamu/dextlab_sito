@@ -12,22 +12,20 @@ import { transform } from 'esbuild';
 // Solo minificazione, nessuna trasformazione di sintassi: senza target esbuild
 // non riscrive il CSS moderno (@property, ::details-content) né il JS, e senza
 // format non tocca i nomi globali che i18n.js e main.js condividono.
+/** @type {import('astro').AstroIntegration} */
 const minificaAsset = {
   name: 'minifica-asset',
   hooks: {
     'astro:build:done': async ({ dir, logger }) => {
-      for (const [cartella, loader] of [
-        ['css', 'css'],
-        ['js', 'js'],
-      ]) {
-        const base = new URL(`${cartella}/`, dir);
+      for (const loader of /** @type {const} */ (['css', 'js'])) {
+        const base = new URL(`${loader}/`, dir);
         for (const nome of await readdir(base)) {
           if (!nome.endsWith(`.${loader}`)) continue;
           const file = new URL(nome, base);
           const prima = await readFile(file, 'utf8');
           const { code } = await transform(prima, { loader, minify: true, legalComments: 'none' });
           await writeFile(file, code);
-          logger.info(`${cartella}/${nome}: ${prima.length} → ${code.length} byte`);
+          logger.info(`${loader}/${nome}: ${prima.length} → ${code.length} byte`);
         }
       }
     },
