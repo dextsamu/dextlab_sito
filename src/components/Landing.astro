@@ -9,7 +9,6 @@ import Nav from './Nav.astro';
 import Indice from './Indice.astro';
 import Hero from './Hero.astro';
 import Servizi from './Servizi.astro';
-import Showcase from './Showcase.astro';
 import Portfolio from './Portfolio.astro';
 import Processo from './Processo.astro';
 import Stack from './Stack.astro';
@@ -40,11 +39,10 @@ const sezioni = [
   { id: 'hero', nome: 'Inizio' },
   { id: 'servizi', nome: 'Servizi' },
   { id: 'portfolio', nome: 'Lavori' },
-  { id: 'showcase', nome: 'Risultati' },
-  { id: 'processo', nome: 'Processo' },
-  { id: 'stack', nome: 'Tecnologie' },
   { id: 'perche', nome: 'Approccio' },
   ...(content.reviews.length > 0 ? [{ id: 'recensioni', nome: 'Recensioni' }] : []),
+  { id: 'processo', nome: 'Processo' },
+  { id: 'stack', nome: 'Tecnologie' },
   { id: 'preventivo', nome: 'Preventivo' },
   { id: 'faq', nome: 'Domande' },
   { id: 'contatti', nome: 'Contatti' },
@@ -101,14 +99,16 @@ const structuredData = graficoJsonLd([
   <Hero types={content.types} lavori={content.works} />
   <Servizi mostraDpo={mostraDpo} />
   <Portfolio lavori={content.works} />
-  <Showcase />
-  <Processo />
-  <Stack />
-  {/* Perche.astro non esiste più: le sue righe erano le stesse di About dette
-      un'altra volta, e la tabella di confronto parlava di terzi senza prove.
-      Vedi il commento in About.astro. */}
+  {/* Chi c'è dietro subito dopo i lavori: la prova e la persona che l'ha fatta
+      vanno lette insieme. Processo e tecnologie vengono dopo, per chi vuole i
+      dettagli. La sezione «Il risultato» (Showcase) non c'è più: tre promesse
+      generiche a schede, che ripetevano quello che About dice con le garanzie
+      scritte. Perche.astro non esiste più per la stessa ragione: vedi il
+      commento in About.astro. */}
   <About qualifiche={content.credenziali} dpoAttivo={mostraDpo} />
   {content.reviews.length > 0 && <Recensioni reviews={content.reviews} />}
+  <Processo />
+  <Stack />
   <Configuratore
     types={content.types}
     addons={content.addons}

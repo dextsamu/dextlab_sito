@@ -124,7 +124,7 @@ jobs:
             echo "::error::non trovo la regola .js .reveal.in"
             fail=1
           else
-            for r in '^\.js \.marquee\.reveal{' '^\.js \.about-visual\.reveal{' '^\.js \.about-text\.reveal{' '^\.js \.config\.reveal{'; do
+            for r in '^\.js \.about-visual\.reveal{' '^\.js \.about-text\.reveal{' '^\.js \.config\.reveal{'; do
               n=$(riga "$r")
               if [ -z "$n" ]; then
                 echo "::error::manca la regola $r"
@@ -426,13 +426,6 @@ jobs:
               && echo "  ok    $dominio è in pagina" \
               || { echo "::error::$dominio non compare: la riga è stata svuotata o spenta"; fail=1; }
           done
-          grep -qF 'class="impact-lab' <<<"$html" \
-            && echo "  ok    la sezione risultati è presente" \
-            || { echo "::error::manca la sezione risultati"; fail=1; }
-          pannelli=$(grep -o 'data-impact-panel=' <<<"$html" | wc -l)
-          [ "$pannelli" = 3 ] \
-            && echo "  ok    i tre risultati per il cliente sono in pagina" \
-            || { echo "::error::risultati attesi 3, trovati $pannelli"; fail=1; }
           if grep -qF 'class="prova"' <<<"$html"; then
             echo "::error::è tornato il vecchio caso studio autoreferenziale"
             fail=1
@@ -497,9 +490,6 @@ jobs:
           grep -qF 'Siti che sono' <<<"$h3" \
             && echo "  ok    con i lavori la sezione si intitola diversamente" \
             || { echo "::error::con i lavori presenti manca l'intestazione corretta"; fail=1; }
-          grep -qF 'class="impact-lab' <<<"$h3" \
-            && echo "  ok    i risultati restano separati dai lavori" \
-            || { echo "::error::con i lavori è sparita la sezione risultati"; fail=1; }
 
           # 4) «Progetto mio» compare solo dove è segnato. Confondere un prodotto
           # nato da sé con una commessa non è modestia, è un'informazione
@@ -1365,16 +1355,6 @@ jobs:
             if [ "$prova" -ge 1 ]; then echo "  ok    $nome ha la sua prova nel progetto"
             else echo "::error::«$nome» è mostrato ma la sua prova non c'è più"; fail=1; fi
           done <<<"$nomi"
-          # Nessuna voce può stare in entrambi gli elenchi: «gira qui» e «lavoro
-          # anche con» dicono due cose diverse, e sovrapporle le annulla.
-          nastro=$(sed -n 's/.*class="marquee-track">\(.*\)/\1/p' <<<"$html" | head -1)
-          while read -r nome; do
-            [ -n "$nome" ] || continue
-            if grep -qF ">$nome<" <<<"$nastro"; then
-              echo "::error::«$nome» è sia fra quelle che girano sia nel nastro delle competenze"
-              fail=1
-            fi
-          done <<<"$nomi"
           # E le versioni restano fuori: vedi la regola in src/lib/stato.ts.
           if grep -oE 'class="gira-v">.{0,120}' <<<"$html" | grep -qE '[0-9]+\.[0-9]+'; then
             echo "::error::nell'elenco è comparso un numero di versione"
@@ -1382,24 +1362,6 @@ jobs:
           else
             echo "  ok    nessun numero di versione pubblicato"
           fi
-          exit $fail
-
-      # I pannelli si alternano quando c'è JS, ma il server deve consegnarli tutti
-      # e nessuno deve nascere con hidden: senza script restano tre blocchi
-      # leggibili invece di una sezione mutilata.
-      - name: I risultati sono già nell'HTML servito
-        run: |
-          html=$(curl -s http://127.0.0.1:4321/)
-          fail=0
-          for atteso in 'Più richieste utili' 'Meno lavoro manuale' 'Più controllo e autonomia'; do
-            grep -qF "$atteso" <<<"$html" \
-              && echo "  ok    «$atteso» è già nell'HTML" \
-              || { echo "::error::manca «$atteso» nell'HTML servito"; fail=1; }
-          done
-          nascosti=$(grep -oE 'class="impact-panel[^"]*"[^>]*hidden' <<<"$html" | wc -l)
-          [ "$nascosti" = 0 ] \
-            && echo "  ok    senza JS tutti i risultati restano leggibili" \
-            || { echo "::error::$nascosti risultati nascono nascosti nell'HTML"; fail=1; }
           exit $fail
 
       # Il sito PHP che c'era prima serviva CSS e JS con "access plus 7 days" nel

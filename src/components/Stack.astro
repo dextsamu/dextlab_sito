@@ -8,11 +8,11 @@
  * altezza il visitatore non ha modo di sapere quali. Una lista di nomi senza
  * gerarchia non è un'informazione: è rumore che somiglia a una competenza.
  *
- * Ora sono due cose diverse, dette in due modi diversi. Sopra, quello che sta
- * girando mentre leggi — e ogni voce ha una PROVA nel repository: se domani
+ * Ora c'è solo quello che sta girando mentre leggi, e ogni voce ha una PROVA
+ * nel repository: se domani
  * togli `pg` dalle dipendenze, PostgreSQL sparisce da qui da solo, senza che
- * nessuno debba ricordarsi di aggiornare il markup. È lo stesso patto del
- * riquadro di codice in Showcase: ciò che si legge non può invecchiare.
+ * nessuno debba ricordarsi di aggiornare il markup: ciò che si legge non può
+ * invecchiare.
  *
  * ── Sulle VERSIONI, e perché non ci sono ──────────────────────────────────
  * L'idea era di scrivere «astro 7.1.6 · typescript 6.0.3 · pg 8.22», lette da
@@ -57,10 +57,10 @@ const candidate: { nome: string; nota: string; prova: boolean }[] = [
 
 const gira = candidate.filter((c) => c.prova);
 
-// Il secondo elenco sono competenze, non fatti su questa pagina, e il testo che
-// lo introduce lo dice. Nessuna di queste compare sopra: se una cominciasse a
-// girare qui salirebbe da sé nel primo elenco, e andrebbe togliuta da questo.
-const ancheCon = ['React', 'Next.js', 'Tailwind', 'Python', 'Figma', 'Nodemailer'];
+// C'era anche un nastro «E lavoro anche con» (React, Next.js, …) e un invito a
+// scrivere: erano competenze dichiarate, non verificabili da qui, in una
+// sezione che esiste per dire solo cose verificabili. Tolti per accorciare la
+// pagina: chi ha un gestionale da collegare lo chiede dal modulo contatti.
 ---
 
 <section class="section section-alt section-stack" id="stack">
@@ -85,19 +85,5 @@ const ancheCon = ['React', 'Next.js', 'Tailwind', 'Python', 'Figma', 'Nodemailer
         ))
       }
     </ul>
-
-    <p class="stack-anche reveal">E lavoro anche con</p>
-  </div>
-  <div class="marquee reveal" aria-hidden="true">
-    <div class="marquee-track">
-      {ancheCon.map((t) => <span>{t}</span>)}
-      {ancheCon.map((t) => <span>{t}</span>)}
-    </div>
-  </div>
-  <div class="container">
-    <p class="impact-cta reveal">
-      Hai già un gestionale o un servizio e vuoi sapere se ci si collega?
-      <a href="#contatti">Chiedimelo <span aria-hidden="true">→</span></a>
-    </p>
   </div>
 </section>

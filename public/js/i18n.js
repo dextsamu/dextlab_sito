@@ -7,7 +7,7 @@
     // nav
     'Servizi': 'Services', 'Perché me': 'Why me',
     // nomi dell'indice sul bordo destro
-    'Inizio': 'Start', 'Risultati': 'Results', 'Tecnologie': 'Technologies',
+    'Inizio': 'Start', 'Tecnologie': 'Technologies',
     'Approccio': 'Approach', 'Preventivo': 'Estimate', 'Domande': 'Questions', 'Contatti': 'Contact',
     'Recensioni': 'Reviews', 'Contattami': 'Contact me',
     // hero
@@ -75,49 +75,11 @@
       'Every entry links to the real site: open it, explore it and see what was actually built.',
     'Qui entrano soltanto progetti reali, online e verificabili.':
       'Only real, live and verifiable projects belong here.',
-    'Il risultato': 'The outcome',
-    'Non solo un sito.': 'Not just a website.',
-    'Un modo più semplice di lavorare.': 'A simpler way to work.',
-    'La tecnologia resta dietro le quinte. Davanti devono esserci risultati concreti, facili da usare ogni giorno.':
-      'Technology stays behind the scenes. What you see should be concrete results that are easy to use every day.',
-    'Scegli il risultato da esplorare': 'Choose an outcome to explore',
-    'Più richieste utili': 'More useful enquiries',
-    'Le persone arrivano, ma non capiscono subito cosa offri o quale passo fare.':
-      'People arrive, but they do not immediately understand what you offer or what to do next.',
-    'Messaggi chiari, percorsi brevi e inviti all’azione messi nel punto giusto.':
-      'Clear messages, short journeys and calls to action placed where they matter.',
-    'Chi è davvero interessato trova la strada e ti contatta con una richiesta più completa.':
-      'People who are genuinely interested find their way and contact you with a more complete enquiry.',
-    'contatto più chiaro': 'clearer contact',
-    'Meno lavoro manuale': 'Less manual work',
-    'Richieste, prenotazioni e aggiornamenti passano tra messaggi e strumenti scollegati.':
-      'Enquiries, bookings and updates move between disconnected messages and tools.',
-    'Moduli, automazioni e pannelli costruiti intorno al tuo modo di lavorare.':
-      'Forms, automations and dashboards built around the way you work.',
-    'Le attività ripetitive scorrono da sole e tu recuperi tempo per quelle che contano.':
-      'Repetitive tasks flow on their own, giving you more time for the work that matters.',
-    'flusso più semplice': 'simpler workflow',
-    'Più controllo e autonomia': 'More control and independence',
-    'Ogni modifica dipende da qualcuno e le informazioni importanti restano sparse.':
-      'Every change depends on someone else and important information stays scattered.',
-    'Contenuti aggiornabili e dati raccolti in un unico spazio, senza passaggi inutili.':
-      'Editable content and data gathered in one place, without unnecessary steps.',
-    'Hai uno strumento che puoi capire, gestire e far crescere insieme alla tua attività.':
-      'You have a tool you can understand, manage and grow with your business.',
-    'gestione più libera': 'more independent management',
-    'Prima': 'Before', 'Costruiamo': 'We build', 'Dopo': 'After',
-    'Hai già in mente cosa vorresti rendere più semplice?':
-      'Do you already know what you would like to make simpler?',
-    'Raccontamelo': 'Tell me about it',
     'Non sai quale ti serve? Il configuratore te lo chiarisce in due minuti.':
       'Not sure which one you need? The configurator sorts it out in two minutes.',
-    'Prova il configuratore': 'Try the configurator',
     "Si parte dall'ascolto: una call gratuita di mezz'ora, senza impegno.":
       'It starts with listening: a free half-hour call, no commitment.',
-    'Fissiamola': "Let's book it",
-    'Hai già un gestionale o un servizio e vuoi sapere se ci si collega?':
-      'Already using management software or a service and wondering if it can connect?',
-    'Chiedimelo': 'Ask me',
+    'Prenota la call': 'Book the call',
     'Progetti reali,': 'Real projects,', 'non promesse': 'not promises',
     'rendering': 'rendering',
     'Astro 7 lato server a ogni richiesta, non una pagina statica rigenerata a mano.':
@@ -168,7 +130,6 @@
     'il processo che risponde': 'the process answering you',
     'contenuti e preventivi': 'content and estimates',
     'immagine nuova a ogni commit': 'a new image on every commit',
-    'E lavoro anche con': 'I also work with',
     // about
     "L'approccio": 'The approach',
     'Tecnologia al servizio della': 'Technology serving', 'tua idea': 'your idea',

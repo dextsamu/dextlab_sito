@@ -230,66 +230,6 @@
     tappe.forEach((t, i) => t.classList.toggle('viva', i <= quale));
   };
 
-  /* il nastro delle competenze segue la mano
-     ----------------------------------------
-     Scorreva a velocità fissa, cioè indifferente a chi guarda. Ora ha una base
-     costante più una spinta che arriva dallo scorrimento e si esaurisce da sé:
-     accelera mentre scendi, rallenta quando ti fermi.
-
-     La transform la scrive il JS, quindi l'animazione CSS va spenta (classe
-     .a-mano): due cose sulla stessa proprietà si sovrascrivono a vicenda. Senza
-     JS, o con movimento ridotto, la classe non si mette e resta l'animazione CSS
-     — che è un ripiego perfettamente valido, non un degrado.
-
-     Il ciclo è metà degli elementi PIÙ un divario: fra le due copie della lista
-     ce n'è uno in più, e ignorarlo fa saltare il nastro a ogni giro. */
-  const nastro = document.querySelector('.marquee-track');
-  let nastroPos = 0;
-  let nastroCiclo = 1;
-  let spintaNastro = 0;
-  let ultimoY = window.scrollY;
-  const misuraNastro = () => {
-    const divario = parseFloat(getComputedStyle(nastro).columnGap) || 0;
-    nastroCiclo = (nastro.scrollWidth + divario) / 2 || 1;
-  };
-  if (nastro && !menoMoto.matches) {
-    nastro.classList.add('a-mano');
-    // Misurato la prima volta che si vede, non all'avvio: il nastro sta in una
-    // sezione lontana, e leggerne la larghezza costringerebbe il browser a
-    // impaginarla subito (le sezioni lontane si impaginano solo quando servono).
-    let nastroMisurato = false;
-    window.addEventListener('resize', misuraNastro, { passive: true });
-    let nastroRaf = null;
-    const giraNastro = () => {
-      // Se il movimento ridotto viene attivato a pagina aperta si restituisce il
-      // nastro al CSS invece di continuare a spingerlo.
-      if (menoMoto.matches) {
-        nastro.classList.remove('a-mano');
-        nastro.style.transform = '';
-        nastroRaf = null;
-        return;
-      }
-      nastroPos = (nastroPos + 0.35 + spintaNastro * 0.14) % nastroCiclo;
-      nastro.style.transform = 'translateX(' + -nastroPos.toFixed(1) + 'px)';
-      spintaNastro *= 0.9;
-      nastroRaf = requestAnimationFrame(giraNastro);
-    };
-    // Gira solo quando si vede: prima il ciclo restava acceso a ogni
-    // fotogramma per tutta la visita, anche con il nastro fuori schermo.
-    new IntersectionObserver(([voce]) => {
-      if (voce.isIntersecting) {
-        if (!nastroMisurato) {
-          misuraNastro();
-          nastroMisurato = true;
-        }
-        if (nastroRaf === null) nastroRaf = requestAnimationFrame(giraNastro);
-      } else if (nastroRaf !== null) {
-        cancelAnimationFrame(nastroRaf);
-        nastroRaf = null;
-      }
-    }).observe(nastro);
-  }
-
   /* Tempo di risposta nel pannello del footer: quello vero di questa richiesta,
      letto dalle misure di navigazione del browser. Se il browser non le espone
      — o il valore è zero, come da file:// — la voce dice che qui non si misura,
@@ -321,13 +261,6 @@
         attesaScroll = false;
         if (esagoni.length) muoviAlveare();
         if (tappe.length) muoviProcesso();
-        // Quanto si è spostata la pagina da questo fotogramma al precedente, con
-        // un tetto: un salto d'ancora sposta di migliaia di pixel in un colpo, e
-        // senza tetto il nastro partirebbe come una fionda.
-        if (nastro) {
-          spintaNastro = Math.min(Math.abs(window.scrollY - ultimoY), 60);
-          ultimoY = window.scrollY;
-        }
         // Il peso del titolo si ferma dopo la prima schermata: oltre, il titolo
         // non è più in vista e riscrivere la variabile costerebbe un ridisegno
         // di testo per niente.
@@ -497,45 +430,6 @@
       });
     })
   );
-
-  /* La mappa dei risultati funziona come un vero tab panel. Click, frecce e
-     Home/End portano allo stesso contenuto; nessun cambio automatico mentre si
-     legge. */
-  const impactLab = document.querySelector('[data-impact-lab]');
-  if (impactLab) {
-    const tabs = [...impactLab.querySelectorAll('[data-impact-tab]')];
-    const panels = [...impactLab.querySelectorAll('[data-impact-panel]')];
-    const apriRisultato = (tab, portaFocus = false) => {
-      const id = tab.dataset.impactTab;
-      tabs.forEach((voce) => {
-        const attiva = voce === tab;
-        voce.classList.toggle('is-active', attiva);
-        voce.setAttribute('aria-selected', String(attiva));
-        voce.tabIndex = attiva ? 0 : -1;
-      });
-      panels.forEach((pannello) => {
-        const attivo = pannello.dataset.impactPanel === id;
-        pannello.hidden = !attivo;
-        pannello.classList.toggle('is-active', attivo);
-      });
-      if (portaFocus) tab.focus();
-    };
-
-    tabs.forEach((tab, indice) => {
-      tab.addEventListener('click', () => apriRisultato(tab));
-      tab.addEventListener('keydown', (e) => {
-        let prossimo = indice;
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown') prossimo = (indice + 1) % tabs.length;
-        else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') prossimo = (indice - 1 + tabs.length) % tabs.length;
-        else if (e.key === 'Home') prossimo = 0;
-        else if (e.key === 'End') prossimo = tabs.length - 1;
-        else return;
-        e.preventDefault();
-        apriRisultato(tabs[prossimo], true);
-      });
-    });
-    apriRisultato(tabs[0]);
-  }
 
   /* card cursor glow */
   document.querySelectorAll('.card').forEach((card) => {
