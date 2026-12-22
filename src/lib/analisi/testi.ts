@@ -1,4 +1,4 @@
-// BOZZA — da approvare (Task 12)
+// Testi approvati da Samuele il 2026-12-22: una modifica va fatta riapprovare.
 /**
  * Le frasi del referto, una per ogni codice che esce da `verifiche.ts`.
  *
@@ -20,7 +20,7 @@ export const TITOLI_AREA: Record<Area, string> = {
 };
 
 export const PAROLA_SEMAFORO: Record<Semaforo, string> = {
-  verde: 'A posto',
+  verde: 'Nessun problema rilevato',
   giallo: 'Da verificare',
   rosso: 'Da sistemare',
   nd: 'Non valutato',
