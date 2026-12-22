@@ -194,6 +194,9 @@ jobs:
       - name: Nessun contatto vero finisce nello spam
         run: npm run --silent spam -- --verifica
 
+      - name: Il banco dell'analisi sito passa
+        run: npm run --silent analisi -- --verifica
+
       # Google Ads rifiuta un titolo di 31 caratteri e Meta taglia il testo a 125:
       # i conteggi accanto a ogni riga del kit non sono un ornamento, sono la sola
       # cosa che dice se un testo è pubblicabile. Qui si ricontano — e si verifica

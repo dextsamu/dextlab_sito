@@ -20,7 +20,8 @@
     "css": "node ./scripts/decorazioni.mjs",
     "icone": "node ./scripts/icone.mjs",
     "traduzioni": "node ./scripts/traduzioni.mjs",
-    "spam": "node --experimental-strip-types ./scripts/spam.mjs"
+    "spam": "node --experimental-strip-types ./scripts/spam.mjs",
+    "analisi": "node --experimental-strip-types ./scripts/analisi.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^11.0.3",
