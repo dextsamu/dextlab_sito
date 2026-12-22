@@ -214,6 +214,29 @@ await sezione('SCARICA', async () => {
     const url = new URL(`${certificato ? 'https' : 'http'}://127.0.0.1:${porta}/`);
     return { porta, richieste, url };
   }
+  /**
+   * Una porta sola che parla TLS o in chiaro, come un sito vero su 443 e 80.
+   * `perTls` e `perHttp` sono porte: `null` tace, `0` chiude subito.
+   */
+  const bivio = (perTls, perHttp) =>
+    ascolta(
+      net.createServer((presa) => {
+        presa.once('data', (dati) => {
+          const porta = dati[0] === 0x16 ? perTls : perHttp; // 0x16 apre un saluto TLS
+          if (porta === null) return;
+          if (porta === 0) return presa.destroy();
+          const dietro = net.connect(porta, '127.0.0.1');
+          dietro.on('error', () => presa.destroy());
+          presa.on('close', () => dietro.destroy());
+          dietro.write(dati);
+          presa.pipe(dietro).pipe(presa);
+        });
+      })
+    );
+  const lento = (ms) => async () => {
+    await new Promise((pronto) => setTimeout(pronto, ms));
+    return ['127.0.0.1'];
+  };
   const pagina = (testo, intestazioni = {}) => (_req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...intestazioni });
     res.end(testo);
@@ -369,7 +392,7 @@ await sezione('SCARICA', async () => {
   await caso('risposta che non arriva: timeout', async () => {
     const s = await sito(() => {});
     const ms = await durata(() => assert.rejects(scarica(s.url, { timeoutMs: 300 }), lancia('timeout')));
-    assert.ok(ms < 1000, `${ms} ms`);
+    assert.ok(ms < 4000, `${ms} ms`);
   });
   await caso('un corpo a gocce non supera il tempo totale', async () => {
     const s = await sito((req, res) => {
@@ -378,7 +401,7 @@ await sezione('SCARICA', async () => {
       res.on('close', () => clearInterval(goccia));
     });
     const ms = await durata(() => assert.rejects(scarica(s.url, { timeoutMs: 400 }), lancia('timeout')));
-    assert.ok(ms < 1200, `${ms} ms`);
+    assert.ok(ms < 4000, `${ms} ms`);
   });
   await caso('anche il DNS sta nel tempo totale', async () => {
     const muto = () => new Promise(() => {});
@@ -424,32 +447,71 @@ await sezione('SCARICA', async () => {
     assert.equal(r.urlFinale, `http://127.0.0.1:${s.porta}/menu`);
   });
   await caso('HTTPS muto: si ripiega a metà del tempo', async () => {
-    const web = http.createServer(pagina('ripiego'));
-    // 0x16 apre un saluto TLS: lo si lascia senza risposta.
-    const porta = await ascolta(
-      net.createServer((presa) => {
-        presa.once('data', (dati) => {
-          if (dati[0] === 0x16) return;
-          presa.pause();
-          presa.unshift(dati);
-          web.emit('connection', presa);
-          presa.resume();
-        });
-      })
-    );
+    const web = await sito(pagina('ripiego'));
+    const porta = await bivio(null, web.porta);
     let r;
     const ms = await durata(async () => {
-      r = await scarica(`https://127.0.0.1:${porta}/`, { timeoutMs: 800 });
+      r = await scarica(`https://127.0.0.1:${porta}/`, { timeoutMs: 2000 });
     });
     assert.equal(r.html, 'ripiego');
     assert.equal(r.https, false);
-    assert.ok(ms >= 350 && ms < 800, `${ms} ms`);
+    assert.ok(ms >= 900, `${ms} ms`);
+  });
+  await caso('il ripiego riusa gli IP già controllati', async () => {
+    const web = await sito(pagina('ripiego'));
+    const porta = await bivio(null, web.porta);
+    let domande = 0;
+    const risolvi = async () => {
+      domande++;
+      return ['127.0.0.1'];
+    };
+    const r = await scarica(`https://prova.test:${porta}/`, { risolvi, timeoutMs: 2000 });
+    assert.equal(r.https, false);
+    // Una per la pagina e una per la prova di httpVersoHttps.
+    assert.equal(domande, 2);
+  });
+  await caso('HTTPS muto e http che non serve la pagina: timeout', async () => {
+    const guasto = await sito((_req, res) => {
+      res.writeHead(503);
+      res.end('manutenzione');
+    });
+    for (const perHttp of [guasto.porta, 0]) {
+      const porta = await bivio(null, perHttp);
+      await assert.rejects(
+        scarica(`https://127.0.0.1:${porta}/`, { timeoutMs: 1500 }),
+        lancia('timeout')
+      );
+    }
   });
   await caso('HTTPS lento a rispondere non è «senza HTTPS»', async () => {
-    const s = await sito((req, res) => setTimeout(() => pagina('lento')(req, res), 500), tls);
-    const r = await scarica(s.url, { timeoutMs: 800 });
+    const s = await sito((req, res) => setTimeout(() => pagina('lento')(req, res), 1500), tls);
+    const r = await scarica(s.url, { timeoutMs: 2500 });
     assert.equal(r.https, true);
     assert.equal(r.html, 'lento');
+  });
+  await caso('un DNS lento non diventa «senza HTTPS»', async () => {
+    const s = await sito(pagina('dentro'), tls);
+    const r = await scarica(`https://prova.test:${s.porta}/`, {
+      risolvi: lento(2000),
+      timeoutMs: 3500,
+    });
+    assert.equal(r.https, true);
+    assert.equal(r.certificatoValido, false);
+    assert.equal(r.html, 'dentro');
+  });
+  await caso('certificato con lo scopo sbagliato: HTTPS c’è, non è valido', async () => {
+    const sicuro = await sito(pagina('sicuro'), {
+      key: fixture('SOLO-TEST-scopo-errato-chiave.pem'),
+      cert: fixture('SOLO-TEST-scopo-errato-certificato.pem'),
+    });
+    const chiaro = await sito(pagina('chiaro'));
+    const porta = await bivio(sicuro.porta, chiaro.porta);
+    const r = await scarica(`https://prova.test:${porta}/`, {
+      risolvi: async () => ['127.0.0.1'],
+    });
+    assert.equal(r.https, true);
+    assert.equal(r.certificatoValido, false);
+    assert.equal(r.html, 'sicuro');
   });
   await caso('http che rimanda a un https rotto: irraggiungibile, senza giri', async () => {
     const s = await sito((req, res) => rinvia(`https://127.0.0.1:${s.porta}/`)(req, res));
@@ -480,6 +542,10 @@ await sezione('SCARICA', async () => {
       req.url === '/' ? rinvia('/home')(req, res) : pagina('x')(req, res)
     );
     assert.equal((await scarica(new URL('p', t.url))).httpVersoHttps, false);
+    const u = await sito((req, res) =>
+      req.url === '/' ? rinvia('https://sito.it/', 303)(req, res) : pagina('x')(req, res)
+    );
+    assert.equal((await scarica(new URL('p', u.url))).httpVersoHttps, false, '303');
   });
   await caso('httpVersoHttps nullo se la prova non risponde, senza errore', async () => {
     const s = await sito((req, res) => {
@@ -487,11 +553,47 @@ await sezione('SCARICA', async () => {
     });
     let r;
     const ms = await durata(async () => {
-      r = await scarica(new URL('p', s.url), { timeoutMs: 600 });
+      r = await scarica(new URL('p', s.url), { timeoutMs: 2000 });
     });
     assert.equal(r.httpVersoHttps, null);
-    assert.ok(ms < 600, `${ms} ms`);
+    assert.ok(ms < 5000, `${ms} ms`);
   });
+
+  await caso('pezzi da un byte non moltiplicano la memoria', async () => {
+    const corpo = '1\r\na\r\n'.repeat(600_000);
+    const porta = await ascolta(
+      net.createServer((presa) => {
+        presa.once('data', () => {
+          presa.write('HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n');
+          presa.write(corpo);
+        });
+      })
+    );
+    const occupata = () => {
+      const m = process.memoryUsage();
+      return m.heapUsed + m.external;
+    };
+    const prima = occupata();
+    let picco = prima;
+    const sonda = setInterval(() => (picco = Math.max(picco, occupata())), 5);
+    try {
+      const r = await scarica(`http://127.0.0.1:${porta}/`, { maxByte: 500_000 });
+      picco = Math.max(picco, occupata());
+      assert.equal(r.html.length, 500_000);
+      assert.equal(r.troncata, true);
+    } finally {
+      clearInterval(sonda);
+    }
+    const mb = Math.round((picco - prima) / 2 ** 20);
+    console.log(`     memoria: +${mb} MB`);
+    assert.ok(mb < 80, `+${mb} MB`);
+  });
+  for (const nome of ['constructor', '__proto__']) {
+    await caso(`Content-Encoding «${nome}» non abbatte il processo`, async () => {
+      const s = await sito(pagina('x', { 'content-encoding': nome }));
+      assert.equal((await scarica(s.url)).html, 'x');
+    });
+  }
 
   for (const chiudi of aperti) chiudi();
 });

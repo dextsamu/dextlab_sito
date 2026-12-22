@@ -13,6 +13,7 @@ import http from 'node:http';
 import https from 'node:https';
 import { isIP, type LookupFunction } from 'node:net';
 import type { Readable, Transform } from 'node:stream';
+import type { TLSSocket } from 'node:tls';
 import { createBrotliDecompress, createGunzip, createInflate } from 'node:zlib';
 import { ErroreAnalisi, normalizzaUrl, risolviPubblico } from './url.ts';
 
@@ -43,25 +44,14 @@ const AGENTE = 'DextLab-Analisi/1.0 (+https://dextlab.it/analisi)';
 const MAX_REDIRECT = 3;
 const REDIRECT = [301, 302, 303, 307, 308];
 
-const ERRORI_CERTIFICATO = [
-  'CERT_HAS_EXPIRED',
-  'CERT_NOT_YET_VALID',
-  'CERT_UNTRUSTED',
-  'DEPTH_ZERO_SELF_SIGNED_CERT',
-  'SELF_SIGNED_CERT_IN_CHAIN',
-  'UNABLE_TO_GET_ISSUER_CERT',
-  'UNABLE_TO_GET_ISSUER_CERT_LOCALLY',
-  'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
-  'ERR_TLS_CERT_ALTNAME_INVALID',
-];
-
-// Chiediamo «identity», ma c'è chi comprime lo stesso.
-const DECOMPRESSORI: Record<string, () => Transform> = {
-  gzip: createGunzip,
-  'x-gzip': createGunzip,
-  deflate: createInflate,
-  br: createBrotliDecompress,
-};
+// Chiediamo «identity», ma c'è chi comprime lo stesso. Una Map, perché la chiave
+// la sceglie il server remoto: in un oggetto «constructor» troverebbe qualcosa.
+const DECOMPRESSORI = new Map<string, () => Transform>([
+  ['gzip', createGunzip],
+  ['x-gzip', createGunzip],
+  ['deflate', createInflate],
+  ['br', createBrotliDecompress],
+]);
 
 /** Lo stesso indirizzo in http sulla porta 80. */
 export function urlRipiego(url: URL): URL {
@@ -133,6 +123,7 @@ function chiedi(url: URL, indirizzi: string[], opz: Richiesta): Promise<Risposta
         'accept-encoding': 'identity',
       },
     });
+    let presa: TLSSocket | undefined;
     let flusso: Readable | undefined;
     let orologio: NodeJS.Timeout | undefined;
 
@@ -150,46 +141,66 @@ function chiedi(url: URL, indirizzi: string[], opz: Richiesta): Promise<Risposta
 
     opz.segnale.addEventListener('abort', scaduto);
     if (opz.attesaStretta !== undefined) orologio = setTimeout(scaduto, opz.attesaStretta);
-    richiesta.on('socket', (presa) => {
+    richiesta.on('socket', (s) => {
+      presa = s as TLSSocket;
       presa.once('secureConnect', () => {
         clearTimeout(orologio);
         opz.stretta?.();
       });
     });
-    richiesta.on('error', errore);
-    richiesta.on('response', (res) => {
+    // Node valorizza `authorizationError` quando la verifica fallisce, qualunque
+    // sia il motivo: elencare i codici ne lascerebbe fuori, e quei siti
+    // risulterebbero «senza HTTPS».
+    richiesta.on('error', (e) =>
+      errore(opz.verifica && presa?.authorizationError ? new ErroreAnalisi('certificato') : e)
+    );
+    const leggi = (res: http.IncomingMessage) => {
       const stato = res.statusCode ?? 0;
       const intestazioni = Object.fromEntries(
         Object.entries(res.headers).map(([k, v]) => [k, Array.isArray(v) ? v.join(', ') : (v ?? '')])
       );
-      const pezzi: Buffer[] = [];
+      const max = opz.maxByte ?? 0;
+      // Un buffer solo, che raddoppia: tenere ogni pezzo costa centinaia di MB
+      // se il server li manda da un byte.
+      let tampone = Buffer.alloc(Math.min(65_536, max));
       let letti = 0;
       const consegna = (troncata: boolean) => {
-        risolto({ stato, intestazioni, corpo: Buffer.concat(pezzi), troncata });
+        const corpo = Buffer.from(tampone.subarray(0, letti));
+        risolto({ stato, intestazioni, corpo, troncata });
         chiudi();
       };
 
-      const max = opz.maxByte;
-      if (max === undefined || (REDIRECT.includes(stato) && intestazioni.location)) {
+      if (opz.maxByte === undefined || (REDIRECT.includes(stato) && intestazioni.location)) {
         return consegna(false);
       }
 
       // Il tetto vale sui byte decompressi, altrimenti pochi KB riempiono la memoria.
-      const apri = DECOMPRESSORI[intestazioni['content-encoding']?.trim().toLowerCase()];
+      const apri = DECOMPRESSORI.get(intestazioni['content-encoding']?.trim().toLowerCase());
       flusso = apri ? res.pipe(apri()) : res;
       // `pipe` non propaga gli errori della sorgente.
       res.on('error', errore);
       if (flusso !== res) flusso.on('error', errore);
       flusso.on('data', (pezzo: Buffer) => {
-        if (letti + pezzo.length > max) {
-          pezzi.push(pezzo.subarray(0, max - letti));
-          letti = max;
-          return consegna(true);
+        const presi = Math.min(pezzo.length, max - letti);
+        if (letti + presi > tampone.length) {
+          const grande = Buffer.alloc(Math.min(max, Math.max(tampone.length * 2, letti + presi)));
+          tampone.copy(grande, 0, 0, letti);
+          tampone = grande;
         }
-        pezzi.push(pezzo);
-        letti += pezzo.length;
+        pezzo.copy(tampone, letti, 0, presi);
+        letti += presi;
+        if (presi < pezzo.length) consegna(true);
       });
       flusso.on('end', () => consegna(false));
+    };
+    // Qui dentro arriva ciò che scrive il server remoto: un'eccezione lanciata in
+    // un gestore di eventi abbatterebbe il processo.
+    richiesta.on('response', (res) => {
+      try {
+        leggi(res);
+      } catch (e) {
+        errore(e as Error);
+      }
     });
     richiesta.end();
   });
@@ -216,17 +227,23 @@ async function segui(
   segnale: AbortSignal,
   entro: <T>(p: Promise<T>) => Promise<T>,
   maxByte: number,
-  meta: number
+  scadenza: number
 ): Promise<Omit<PaginaScaricata, 'httpVersoHttps'>> {
   let prossimo = partenza;
   let salti = 0;
   let certificatoRotto = false;
+  /** Gli IP già controllati dello stesso host, per non rifare il DNS. */
+  let noto: Awaited<ReturnType<typeof controlla>> | undefined;
+  /** HTTPS non ha risposto in tempo, e niente prova che manchi. */
+  let muto = false;
 
   for (;;) {
-    const { url, indirizzi } = await entro(controlla(prossimo, opz));
+    const { url, indirizzi } = noto ?? (await entro(controlla(prossimo, opz)));
+    noto = undefined;
     // Un indirizzo scritto senza schema diventa https: se il primo tentativo non
     // arriva nemmeno a parlare TLS si prova in http, perché il referto deve dire
-    // «manca HTTPS» e non «sito irraggiungibile». Gli si lascia metà del tempo.
+    // «manca HTTPS» e non «sito irraggiungibile». Ogni tentativo ha metà del tempo
+    // rimasto quando parte: un DNS lento non deve mangiarselo.
     const primo = salti === 0 && url.protocol === 'https:';
     let stretta = false;
     const prova = (verifica: boolean) =>
@@ -234,7 +251,7 @@ async function segui(
         segnale,
         verifica,
         maxByte,
-        attesaStretta: primo ? Math.max(0, meta - Date.now()) : undefined,
+        attesaStretta: primo ? Math.max(0, scadenza - Date.now()) / 2 : undefined,
         stretta: () => (stretta = true),
       });
 
@@ -243,15 +260,21 @@ async function segui(
       try {
         risposta = await prova(true);
       } catch (e) {
-        if (!ERRORI_CERTIFICATO.includes((e as NodeJS.ErrnoException).code ?? '')) throw e;
+        if (!(e instanceof ErroreAnalisi && e.codice === 'certificato')) throw e;
         // Il certificato si segnala nel referto; la pagina si legge lo stesso.
         certificatoRotto = true;
         risposta = await prova(false);
       }
     } catch (e) {
       // A stretta di mano riuscita HTTPS c'è: un errore dopo è un errore e basta.
-      if (!primo || stretta || segnale.aborted) throw e;
-      prossimo = urlRipiego(url);
+      if (!primo || stretta || segnale.aborted) {
+        // Il ripiego dopo un silenzio non ha portato a niente: resta un timeout.
+        throw muto && !(e instanceof ErroreAnalisi) ? new ErroreAnalisi('timeout') : e;
+      }
+      muto =
+        (e instanceof ErroreAnalisi && e.codice === 'timeout') ||
+        (e as NodeJS.ErrnoException).code === 'ETIMEDOUT';
+      noto = { url: urlRipiego(url), indirizzi };
       certificatoRotto = false;
       continue;
     }
@@ -264,6 +287,8 @@ async function segui(
     }
 
     const sicuro = url.protocol === 'https:';
+    // Dopo un silenzio si dice «manca HTTPS» solo se in http la pagina c'è davvero.
+    if (muto && !sicuro && (stato < 200 || stato > 299)) throw new ErroreAnalisi('timeout');
     return {
       urlFinale: url.href,
       stato,
@@ -284,7 +309,8 @@ async function provaHttp(partenza: URL, opz: Opzioni, segnale: AbortSignal) {
     radice.search = '';
     const { url, indirizzi } = await controlla(radice, opz);
     const { stato, intestazioni } = await chiedi(url, indirizzi, { segnale, verifica: true });
-    if (!REDIRECT.includes(stato) || !intestazioni.location) return false;
+    // 303 no: è la risposta a un modulo inviato, non uno spostamento su https.
+    if (![301, 302, 307, 308].includes(stato) || !intestazioni.location) return false;
     return new URL(intestazioni.location, url).protocol === 'https:';
   } catch {
     return null;
@@ -295,7 +321,7 @@ export async function scaricaPagina(url: URL, opz: Opzioni = {}): Promise<Pagina
   const { timeoutMs = 10_000, maxByte = 2_000_000 } = opz;
   const fine = new AbortController();
   const orologio = setTimeout(() => fine.abort(), timeoutMs);
-  const meta = Date.now() + timeoutMs / 2;
+  const termine = Date.now() + timeoutMs;
   const scadenza = new Promise<never>((_, fallito) => {
     fine.signal.addEventListener('abort', () => fallito(new ErroreAnalisi('timeout')));
   });
@@ -308,7 +334,7 @@ export async function scaricaPagina(url: URL, opz: Opzioni = {}): Promise<Pagina
     const prova = entro(
       provaHttp(url, opz, AbortSignal.any([fine.signal, AbortSignal.timeout(timeoutMs / 2)]))
     ).catch(() => null);
-    const pagina = await segui(url, opz, fine.signal, entro, maxByte, meta);
+    const pagina = await segui(url, opz, fine.signal, entro, maxByte, termine);
     return { ...pagina, httpVersoHttps: await prova };
   } catch (e) {
     if (fine.signal.aborted) throw new ErroreAnalisi('timeout');
