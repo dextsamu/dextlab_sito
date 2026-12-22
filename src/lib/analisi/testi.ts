@@ -49,7 +49,7 @@ export const TESTI: Record<string, { frase: string; rischio?: string }> = {
   },
   'telefono-ok-google': {
     frase:
-      'Il sito non ci ha fatto leggere la pagina, ma nel test di Google risulta impostata per lo schermo del telefono.',
+      'Non siamo riusciti a leggere la pagina del sito, ma nel test di Google risulta impostata per lo schermo del telefono.',
   },
   'telefono-senza-viewport': {
     frase: 'Alla pagina manca l’impostazione che la adatta allo schermo del telefono.',
@@ -79,7 +79,7 @@ export const TESTI: Record<string, { frase: string; rischio?: string }> = {
     rischio: 'Sul telefono è facile toccare la voce sbagliata.',
   },
   'telefono-non-letto': {
-    frase: 'Il sito non ci ha fatto leggere la pagina, quindi non sappiamo come si vede dal telefono.',
+    frase: 'Non siamo riusciti a leggere la pagina del sito, quindi non sappiamo come si vede dal telefono.',
   },
 
   // --- Google
@@ -99,14 +99,22 @@ export const TESTI: Record<string, { frase: string; rischio?: string }> = {
     frase: 'Alla pagina manca la descrizione che Google può mostrare sotto il titolo.',
     rischio: 'Google sceglie da solo un pezzo di testo, e può non essere quello che ti presenta meglio.',
   },
+  'google-da-verificare': {
+    frase:
+      'Nel codice della pagina manca il titolo o la descrizione, ma il sito può aggiungerli mentre si apre: è da verificare cosa vede Google.',
+    rischio: 'Se mancano davvero, Google sceglie da solo il testo da mostrare nei risultati.',
+  },
   'google-non-letto': {
-    frase: 'Il sito non ci ha fatto leggere la pagina, quindi non sappiamo cosa ci trova Google.',
+    frase: 'Non siamo riusciti a leggere la pagina del sito, quindi non sappiamo cosa ci trova Google.',
   },
 
   // --- Sicurezza
   'sicurezza-ok': {
     frase:
       'Il sito usa una connessione protetta (HTTPS), con un certificato valido, e chiede ai browser di usare sempre quella.',
+  },
+  'sicurezza-ok-connessione': {
+    frase: 'Il sito usa una connessione protetta (HTTPS), con un certificato valido.',
   },
   'sicurezza-senza-https': {
     frase: 'La pagina si apre senza connessione protetta (HTTPS).',
@@ -185,10 +193,10 @@ export const TESTI: Record<string, { frase: string; rischio?: string }> = {
   },
   'privacy-pagina-lunga': {
     frase:
-      'La pagina è molto pesante e non l’abbiamo letta fino in fondo: il link all’informativa privacy è da verificare.',
+      'La pagina è molto pesante e non l’abbiamo letta fino in fondo: quello che riguarda cookie e privacy è da verificare.',
   },
   'privacy-non-letta': {
     frase:
-      'Il sito non ci ha fatto leggere la pagina, quindi non sappiamo dire come tratta cookie e privacy.',
+      'Non siamo riusciti a leggere la pagina del sito, quindi non sappiamo dire come tratta cookie e privacy.',
   },
 };

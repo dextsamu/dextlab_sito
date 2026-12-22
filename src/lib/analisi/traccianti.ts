@@ -137,7 +137,10 @@ const PIATTAFORMA = new RegExp(
     'privacy-center\\.org', 'axeptio', 'quantcast', 'consentmanager', 'termly', 'cookiefirst',
     'cookiehub', 'osano\\.com', 'borlabs', 'moove_gdpr', 'cookieinformation', 'civiccomputing',
     'fundingchoices', 'consentframework', 'acconsento\\.click', 'cookiechoices', '__tcfapi',
-    'cookie[-_]?(?:law|notice|banner|consent|bar|script|control|popup|manager)',
+    'legalblink', 'nibirumail', 'avacy', 'trustcommander', 'commander1\\.com', 'sourcepoint',
+    'privacy-mgmt\\.com',
+    'cookie[-_]?(?:law|notice|banner|consent|bar|script|control|popup|manager|accept|alert|message)',
+    'cookie[-_]?(?:modal|disclaimer|warning|settings|preferenc|overlay)',
     'consent[-_]?(?:banner|manager|policy|tracking)',
     // gtag('consent', 'default', …)
     'consent[\'"]\\s{0,9},\\s{0,9}[\'"](?:default|update)',
@@ -145,6 +148,24 @@ const PIATTAFORMA = new RegExp(
     '/cookies?[\\w.-]*\\.(?:js|css)',
   ].join('|'),
   'i'
+);
+/** Nel percorso di uno script; nell'host no, può essere il nome di chi fa consulenza. */
+const SCRIPT_GDPR = /gdpr/i;
+
+/**
+ * Le parole di un avviso sui cookie: quelle dei pulsanti e quelle con cui comincia.
+ * Un link «Cookie policy» a piè di pagina, da solo, non ne ha nessuna.
+ */
+const COOKIE_O_AVVISO = new RegExp(
+  [
+    'cookie',
+    'accett', 'rifiut', 'consen[stz]', '\\bnega\\b', '\\bok\\b', '\\bcapito\\b', 'personalizz',
+    'continua(?:ndo)? senza', 'continuando', 'utilizz', 'usiamo', '\\busa\\b', 'fa uso',
+    // `allow="…"` è un attributo degli iframe, per esempio della mappa.
+    'accept', '\\ballow\\b(?!=)', '\\bagree\\b', 'declin', 'reject', '\\bdeny\\b', '\\bgot it\\b',
+    'customi[sz]e', '\\bwe use\\b', '\\buses\\b', 'akzept', 'zustimm', 'ablehn',
+  ].join('|'),
+  'gi'
 );
 const VICINANZA = 300;
 
@@ -154,15 +175,19 @@ export function bannerPresente(html: string, richieste: string[] = []): boolean 
     if (!url) continue;
     if (/(?:^|\.)(?:cmp|consent)\./.test(url.hostname)) return true;
     // Senza la query, dove può esserci qualsiasi cosa.
-    if (PIATTAFORMA.test(url.hostname + url.pathname)) return true;
+    if (PIATTAFORMA.test(url.hostname + url.pathname) || SCRIPT_GDPR.test(url.pathname)) return true;
   }
 
   const testo = senzaCommenti(html);
   if (PIATTAFORMA.test(testo)) return true;
+  for (const { tipo, nome, attributi } of leggiHtml(html)) {
+    const src = tipo === 'apre' && nome === 'script' && attributi.get('src');
+    if (src && SCRIPT_GDPR.test(leggiUrl(src)?.pathname ?? '')) return true;
+  }
   // «cookie» vicino a «accetta»: basta ricordare l'ultima volta di ciascuno.
   let cookie = -Infinity;
   let scelta = -Infinity;
-  for (const { 0: parola, index } of testo.matchAll(/cookie|accett|rifiut|consenso|accept/gi)) {
+  for (const { 0: parola, index } of testo.matchAll(COOKIE_O_AVVISO)) {
     if (parola.toLowerCase() === 'cookie') cookie = index;
     else scelta = index;
     if (Math.abs(cookie - scelta) <= VICINANZA) return true;
@@ -178,7 +203,7 @@ export function linkPrivacy(html: string): boolean {
     if (tipo === 'apre' && (nome === 'a' || nome === 'area')) {
       const href = attributi.get('href');
       // La nota di reCAPTCHA rimanda all'informativa di Google, non a quella del sito.
-      const diGoogle = /^(?:policies|www)\.google\./.test(leggiUrl(href ?? '')?.hostname ?? '');
+      const diGoogle = /^\s*(?:https?:)?\/\/(?:policies|www)\.google\./i.test(href ?? '');
       dentro = nome === 'a' && href !== undefined && !diGoogle;
       if (href === undefined || diGoogle) continue;
       const etichette = [href, attributi.get('title'), attributi.get('aria-label')];
@@ -192,15 +217,27 @@ export function linkPrivacy(html: string): boolean {
   return false;
 }
 
-/** I contenitori che le pagine disegnate dal JavaScript lasciano vuoti nel codice. */
-const RADICI = new Set(['root', 'app', '__next', '__nuxt', 'gatsby-focus-wrapper']);
+/** Gli `id` dei contenitori in cui i framework disegnano la pagina. */
+const RADICI = new Set([
+  'root', 'app', '__next', '__NEXT_DATA__', '__nuxt', '___gatsby', 'q-app', 'SITE_CONTAINER',
+]);
+const TAG_FRAMEWORK = new Set(['app-root', 'astro-island']);
+const SEGNI_FRAMEWORK = [
+  'data-reactroot', 'data-reactid', 'data-server-rendered', 'data-v-app', 'ng-version', 'ng-app',
+];
+const SCRIPT_FRAMEWORK = /\/(?:_next|_nuxt|_app\/immutable)\//;
 
-/** La pagina la disegna il JavaScript: nel codice non c'è quello che si vede. */
+/**
+ * La pagina la disegna o la completa un framework nel browser. Vale anche se il
+ * codice arriva già pieno: il banner può stare nel JavaScript del sito, e da qui
+ * non si vede.
+ */
 export function disegnataDalBrowser(html: string): boolean {
-  for (const { tipo, nome, attributi, fine } of leggiHtml(html)) {
+  for (const { tipo, nome, attributi } of leggiHtml(html)) {
     if (tipo !== 'apre') continue;
-    if (nome !== 'app-root' && !RADICI.has(attributi.get('id') ?? '')) continue;
-    if (/^\s*<\//.test(html.slice(fine, fine + 50))) return true;
+    if (TAG_FRAMEWORK.has(nome) || RADICI.has(attributi.get('id') ?? '')) return true;
+    if (SEGNI_FRAMEWORK.some((segno) => attributi.has(segno))) return true;
+    if (nome === 'script' && SCRIPT_FRAMEWORK.test(attributi.get('src') ?? '')) return true;
   }
   return false;
 }

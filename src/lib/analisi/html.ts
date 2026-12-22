@@ -22,6 +22,7 @@ export interface Pezzo {
 /** Quelli che servono alle verifiche: tenerli tutti costerebbe memoria e basta. */
 const ATTRIBUTI = new Set([
   'name', 'content', 'http-equiv', 'href', 'src', 'rel', 'type', 'id', 'title', 'aria-label',
+  'data-reactroot', 'data-reactid', 'data-server-rendered', 'data-v-app', 'ng-version', 'ng-app',
 ]);
 
 /**
@@ -37,31 +38,38 @@ const GREZZI = new Map(
 
 /** Un «<» seguito da altro è testo. */
 const INIZIO_TAG = /<(?=[a-z!?/])/gi;
+/** `<!-->` e `<!--->`: un commento chiuso appena aperto. */
+const COMMENTO_VUOTO = /-?>/y;
+/** Anche `--!>`: i browser lo accettano. */
+const FINE_COMMENTO = /--!?>/g;
 const NOME_TAG = /[a-z][^\s/>]*/iy;
 const VUOTO = /[\s/]*/y;
 const NOME_ATTRIBUTO = /[^\s/>][^\s/>=]*/y;
 const UGUALE = /\s*=\s*/y;
 const SENZA_VIRGOLETTE = /[^\s>]*/y;
 
-/** Applica una regex «sticky» esattamente in `da`. */
-function prendi(regex: RegExp, html: string, da: number): string | null {
+const NESSUNO: Map<string, string> = new Map();
+
+/** Dove finisce ciò che la regex trova da `da` in poi (esattamente lì, se è «sticky»), o -1. */
+function finoA(regex: RegExp, html: string, da: number): number {
   regex.lastIndex = da;
-  return regex.exec(html)?.[0] ?? null;
+  return regex.test(html) ? regex.lastIndex : -1;
 }
 
 /** Legge gli attributi da `i`; `fine` è dopo il `>`, o -1 se il tag non si chiude. */
 function leggiAttributi(html: string, i: number) {
-  const attributi = new Map<string, string>();
+  let attributi = NESSUNO;
   for (;;) {
-    i += prendi(VUOTO, html, i)?.length ?? 0;
+    if (html[i] !== '>') i = finoA(VUOTO, html, i);
     if (i >= html.length) return { attributi, fine: -1 };
     if (html[i] === '>') return { attributi, fine: i + 1 };
-    const nome = prendi(NOME_ATTRIBUTO, html, i) ?? '';
-    i += nome.length;
-    const uguale = prendi(UGUALE, html, i);
+    const inizio = i;
+    i = finoA(NOME_ATTRIBUTO, html, i);
+    const nome = html.slice(inizio, i).toLowerCase();
     let valore = '';
-    if (uguale !== null) {
-      i += uguale.length;
+    const uguale = finoA(UGUALE, html, i);
+    if (uguale !== -1) {
+      i = uguale;
       const virgoletta = html[i];
       if (virgoletta === '"' || virgoletta === "'") {
         const chiusa = html.indexOf(virgoletta, i + 1);
@@ -69,17 +77,17 @@ function leggiAttributi(html: string, i: number) {
         valore = html.slice(i + 1, chiusa);
         i = chiusa + 1;
       } else {
-        valore = prendi(SENZA_VIRGOLETTE, html, i) ?? '';
-        i += valore.length;
+        i = finoA(SENZA_VIRGOLETTE, html, i);
+        valore = html.slice(uguale, i);
       }
     }
-    const chiave = nome.toLowerCase();
     // Di un attributo ripetuto vale il primo, come nel browser.
-    if (ATTRIBUTI.has(chiave) && !attributi.has(chiave)) attributi.set(chiave, valore);
+    if (ATTRIBUTI.has(nome) && !attributi.has(nome)) {
+      if (attributi === NESSUNO) attributi = new Map();
+      attributi.set(nome, valore);
+    }
   }
 }
-
-const NESSUNO: Map<string, string> = new Map();
 
 /** I pezzi della pagina, in ordine. */
 export function* leggiHtml(html: string): Generator<Pezzo> {
@@ -87,16 +95,17 @@ export function* leggiHtml(html: string): Generator<Pezzo> {
   while (i < html.length) {
     INIZIO_TAG.lastIndex = i;
     const minore = INIZIO_TAG.exec(html)?.index ?? -1;
-    const finoA = minore === -1 ? html.length : minore;
-    if (finoA > i) {
-      yield { tipo: 'testo', nome: '', attributi: NESSUNO, testo: html.slice(i, finoA), fine: finoA };
+    const fineTesto = minore === -1 ? html.length : minore;
+    if (fineTesto > i) {
+      const testo = html.slice(i, fineTesto);
+      yield { tipo: 'testo', nome: '', attributi: NESSUNO, testo, fine: fineTesto };
     }
     if (minore === -1) return;
 
     if (html.startsWith('<!--', minore)) {
-      // Da +2 perché `<!-->` è già un commento chiuso.
-      const chiuso = html.indexOf('-->', minore + 2);
-      i = chiuso === -1 ? html.length : chiuso + 3;
+      i = finoA(COMMENTO_VUOTO, html, minore + 4);
+      if (i === -1) i = finoA(FINE_COMMENTO, html, minore + 4);
+      if (i === -1) i = html.length;
       yield {
         tipo: 'commento',
         nome: '',
@@ -107,8 +116,9 @@ export function* leggiHtml(html: string): Generator<Pezzo> {
       continue;
     }
     const chiude = html[minore + 1] === '/';
-    const nome = prendi(NOME_TAG, html, minore + (chiude ? 2 : 1))?.toLowerCase();
-    if (nome === undefined) {
+    const inizioNome = minore + (chiude ? 2 : 1);
+    const fineNome = finoA(NOME_TAG, html, inizioNome);
+    if (fineNome === -1) {
       // `<!doctype>`, `<?xml?>` e simili si saltano.
       const maggiore = html.indexOf('>', minore);
       if (maggiore === -1) return;
@@ -116,7 +126,8 @@ export function* leggiHtml(html: string): Generator<Pezzo> {
       continue;
     }
 
-    const { attributi, fine } = leggiAttributi(html, minore + (chiude ? 2 : 1) + nome.length);
+    const nome = html.slice(inizioNome, fineNome).toLowerCase();
+    const { attributi, fine } = leggiAttributi(html, fineNome);
     if (fine === -1) return;
     i = fine;
     if (chiude) {

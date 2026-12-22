@@ -40,6 +40,9 @@ const nonValutata = (area: Area, codice: string): Voce => ({
  */
 const fallito = (psi: DatiPsi | null, id: string) => (psi?.audit[id] ?? 1) < 1;
 const superato = (psi: DatiPsi | null, id: string) => psi?.audit[id] === 1;
+/** Da Lighthouse 13 il secondo ha preso il posto del primo. */
+const viewportSuperato = (psi: DatiPsi | null) =>
+  superato(psi, 'viewport') || superato(psi, 'viewport-insight');
 
 /** I `<meta>` della pagina, come [nome, contenuto]. */
 function leggiMeta(html: string, chiave: 'name' | 'http-equiv' = 'name'): [string, string][] {
@@ -60,12 +63,45 @@ function rimandaSubito(html: string): boolean {
   });
 }
 
+/** I titoli, per intero, delle pagine «aspetta, controllo che tu non sia un robot». */
+const TITOLO_CONTROLLO =
+  /^(?:just a moment|one moment,? please|you are being redirected|robot challenge screen|attention required! \| cloudflare|bot verification|ddos-guard|checking your browser.{0,60}|making sure you(?:'|&#39;|’)re not a bot)[.!…]*$/i;
+/** Variabili che esistono solo negli script di quelle pagine. */
+const SCRIPT_CONTROLLO = /_cf_chl_opt|sucuri_cloudproxy_js|\bgokuProps\b/;
+/** Le pagine di passaggio sono piccole: oltre, è una pagina vera. */
+const MAX_PASSAGGIO = 100_000;
+const INCAPSULA = '/_Incapsula_Resource';
+
 /**
- * L'HTML, oppure '' se non è la pagina del sito: un errore, il vuoto, il controllo
- * anti-bot che rimanda altrove. Giudicare quelli vorrebbe dire inventare difetti.
+ * Il controllo anti-bot di chi protegge il sito, che spesso risponde 200. Gli
+ * stessi servizi mettono uno script anche nelle pagine vere: quello non basta.
+ */
+function controlloAntiBot(html: string): boolean {
+  if (TITOLO_CONTROLLO.test(titolo(html))) return true;
+  let incapsula = false;
+  let contenuto = false;
+  for (const { tipo, nome, attributi, testo } of leggiHtml(html)) {
+    if (tipo === 'testo') contenuto ||= testo.trim() !== '';
+    if (tipo !== 'apre') continue;
+    if (nome === 'title') contenuto ||= testo.trim() !== '';
+    if (nome === 'script' && SCRIPT_CONTROLLO.test(testo)) return true;
+    if (attributi.get('src')?.startsWith(INCAPSULA)) {
+      if (nome === 'iframe') return true;
+      incapsula = true;
+    }
+  }
+  // La variante di Incapsula senza riquadro: il suo script e nient'altro.
+  return incapsula && !contenuto;
+}
+
+/**
+ * L'HTML, oppure '' se non è la pagina del sito: un errore, il vuoto, un controllo
+ * anti-bot, un rimando. Giudicare quelli vorrebbe dire inventare difetti.
  */
 export function htmlLeggibile({ stato, html }: PaginaScaricata): string {
-  return stato >= 400 || html.trim() === '' || rimandaSubito(html) ? '' : html;
+  if (stato >= 400 || html.trim() === '') return '';
+  if (html.length > MAX_PASSAGGIO) return html;
+  return rimandaSubito(html) || controlloAntiBot(html) ? '' : html;
 }
 
 export function valutaVelocita(psi: DatiPsi | null): Voce {
@@ -104,7 +140,7 @@ export function valutaTelefono(psi: DatiPsi | null, html: string): Voce {
       // nel codice ma supera l'audit ce lo mette il JavaScript.
       const siAdatta =
         viewport.length === 0
-          ? superato(psi, 'viewport')
+          ? viewportSuperato(psi)
           : qualcuno(/initial-scale\s*=/i) && !qualcuno(/(?:^|[,;\s])width\s*=/i);
       if (siAdatta) gialli.push('telefono-da-verificare');
       else rossi.push(viewport.length === 0 ? 'telefono-senza-viewport' : 'telefono-larghezza-fissa');
@@ -118,27 +154,27 @@ export function valutaTelefono(psi: DatiPsi | null, html: string): Voce {
     gialli.push('telefono-pulsanti-vicini');
   }
 
-  if (!letta && gialli.length === 0 && !superato(psi, 'viewport')) {
+  if (!letta && gialli.length === 0 && !viewportSuperato(psi)) {
     return nonValutata('telefono', 'telefono-non-letto');
   }
   return componi('telefono', { rossi, gialli }, letta ? 'telefono-ok' : 'telefono-ok-google');
 }
 
-const vietaIndice = (direttive: string) => /(?:^|[\s,;])(?:noindex|none)(?=$|[\s,;])/i.test(direttive);
+/** Le direttive con un valore: il «none» di «max-image-preview: none» non è un divieto. */
+const CON_VALORE = /max-(?:snippet|image-preview|video-preview)\s*:\s*[^\s,;]*/g;
 
-/** Le direttive che hanno un valore: «max-snippet: 20» non è il nome di un robot. */
-const CON_VALORE = /^(?:max-|unavailable_after)/;
-
-/** `noindex` nell'intestazione, se vale per Google e non solo per un altro robot. */
-function intestazioneVieta(valore: string): boolean {
+/**
+ * `noindex` in un `<meta>` o nell'intestazione, se vale per Google. Nell'intestazione
+ * le direttive possono seguire il nome di un robot, e valgono solo per quello.
+ */
+function vietaIndice(valore: string): boolean {
   let perGoogle = true;
-  for (const voce of valore.toLowerCase().split(',')) {
+  for (const voce of valore.toLowerCase().replace(CON_VALORE, ' ').split(/[,;]/)) {
     const duePunti = voce.indexOf(':');
-    const prima = voce.slice(0, Math.max(0, duePunti)).trim();
-    if (CON_VALORE.test(prima)) continue;
-    // Il nome del robot vale anche per le direttive che lo seguono.
-    if (prima !== '') perGoogle = prima === 'googlebot';
-    if (perGoogle && vietaIndice(voce.slice(duePunti + 1))) return true;
+    const robot = voce.slice(0, Math.max(0, duePunti)).trim();
+    if (robot === 'unavailable_after') continue;
+    if (robot !== '') perGoogle = robot === 'googlebot';
+    if (perGoogle && /(?:^|\s)(?:noindex|none)(?=$|\s)/.test(voce.slice(duePunti + 1))) return true;
   }
   return false;
 }
@@ -159,23 +195,31 @@ export function valutaGoogle(psi: DatiPsi | null, pagina: PaginaScaricata): Voce
 
   const meta = leggiMeta(html);
   const vietata =
-    meta.some(([nome, v]) => (nome === 'robots' || nome === 'googlebot') && vietaIndice(v)) ||
-    intestazioneVieta(pagina.intestazioni['x-robots-tag'] ?? '');
-  // L'audit guarda la pagina dopo il JavaScript, come Google: se c'è decide lui.
-  const manca = (id: string, nelCodice: boolean) =>
-    fallito(psi, id) || (!nelCodice && !superato(psi, id));
+    // Se il test di Google può indicizzarla, il divieto non riguarda Google.
+    !superato(psi, 'is-crawlable') &&
+    (meta.some(([nome, v]) => (nome === 'robots' || nome === 'googlebot') && vietaIndice(v)) ||
+      vietaIndice(pagina.intestazioni['x-robots-tag'] ?? ''));
 
   const gialli: string[] = [];
-  if (manca('document-title', titolo(html) !== '')) gialli.push('google-senza-titolo');
-  if (manca('meta-description', meta.some(([n, v]) => n === 'description' && v.trim() !== ''))) {
-    gialli.push('google-senza-descrizione');
-  }
+  let inDubbio = false;
+  // L'audit guarda la pagina dopo il JavaScript, come Google: se c'è decide lui.
+  const controlla = (id: string, nelCodice: boolean, codice: string) => {
+    if (fallito(psi, id)) gialli.push(codice);
+    else if (nelCodice || superato(psi, id)) return;
+    else if (disegnataDalBrowser(html)) inDubbio = true;
+    else gialli.push(codice);
+  };
+  controlla('document-title', titolo(html) !== '', 'google-senza-titolo');
+  const descritta = meta.some(([nome, v]) => nome === 'description' && v.trim() !== '');
+  controlla('meta-description', descritta, 'google-senza-descrizione');
+  if (inDubbio) gialli.push('google-da-verificare');
   return componi('google', { rossi: vietata ? ['google-noindex'] : [], gialli }, 'google-ok');
 }
 
 export function valutaSicurezza(pagina: PaginaScaricata): Voce {
   const rossi: string[] = [];
   const gialli: string[] = [];
+  let verde = 'sicurezza-ok';
   if (!pagina.https) rossi.push('sicurezza-senza-https');
   if (pagina.certificatoValido === false) rossi.push('sicurezza-certificato');
   // Senza HTTPS le altre due non aggiungono niente: ne sono la conseguenza.
@@ -183,9 +227,14 @@ export function valutaSicurezza(pagina: PaginaScaricata): Voce {
     if (pagina.httpVersoHttps === false) gialli.push('sicurezza-http-aperto');
     const hsts = pagina.intestazioni['strict-transport-security'];
     // `max-age=0` è il modo di spegnerlo.
-    if (!hsts || /max-age\s*=\s*"?0+(?!\d)/i.test(hsts)) gialli.push('sicurezza-senza-hsts');
+    if (!hsts || /max-age\s*=\s*"?0+(?!\d)/i.test(hsts)) {
+      // Una pagina di errore o un controllo anti-bot spesso non la mandano, anche se
+      // le pagine vere sì.
+      if (htmlLeggibile(pagina) === '') verde = 'sicurezza-ok-connessione';
+      else gialli.push('sicurezza-senza-hsts');
+    }
   }
-  return componi('sicurezza', { rossi, gialli }, 'sicurezza-ok');
+  return componi('sicurezza', { rossi, gialli }, verde);
 }
 
 /**
@@ -226,7 +275,10 @@ export function valutaPrivacy(psi: DatiPsi | null, html: string, troncata = fals
       }
     }
     if (t.googleFonts) gialli.push('privacy-google-fonts');
-    if (!linkPrivacy(html)) gialli.push(troncata ? 'privacy-pagina-lunga' : 'privacy-link-assente');
+    const link = linkPrivacy(html);
+    // Senza PSI i servizi esterni si cercano nel codice, e ne manca un pezzo.
+    if (troncata && (!link || t.soloHtml)) gialli.push('privacy-pagina-lunga');
+    else if (!link) gialli.push('privacy-link-assente');
   }
 
   return componi(

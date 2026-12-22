@@ -682,8 +682,11 @@ await sezione('REGOLE', async () => {
   await caso('telefono: se altri segnali dicono che si adatta, non è rosso', () => {
     const scala = '<meta name="viewport" content="initial-scale=1">';
     attesa(valutaTelefono(null, scala), 'giallo', 'telefono-da-verificare');
-    const dati = psi({ audit: { viewport: 1 } });
-    attesa(valutaTelefono(dati, '<p>x</p>'), 'giallo', 'telefono-da-verificare');
+    // Da Lighthouse 13 il primo audit non c'è più e resta il secondo.
+    for (const id of ['viewport', 'viewport-insight']) {
+      const dati = psi({ audit: { [id]: 1 } });
+      attesa(valutaTelefono(dati, '<p>x</p>'), 'giallo', 'telefono-da-verificare');
+    }
   });
   await caso('telefono: gli audit falliti sono gialli', () => {
     const con = (audit) => valutaTelefono(psi({ audit }), VIEWPORT);
@@ -703,6 +706,7 @@ await sezione('REGOLE', async () => {
     attesa(valutaTelefono(psi(), ' \n'), 'nd', 'telefono-non-letto');
     attesa(con({ 'target-size': 0 }), 'giallo', 'telefono-pulsanti-vicini');
     attesa(con({ viewport: 1 }), 'verde', 'telefono-ok-google');
+    attesa(con({ 'viewport-insight': 1 }), 'verde', 'telefono-ok-google');
   });
 
   const google = (html, intestazioni = {}, dati = null) =>
@@ -715,6 +719,8 @@ await sezione('REGOLE', async () => {
       '<meta name="robots" content="noindex">',
       "<META CONTENT='follow, NoIndex' NAME='ROBOTS'>",
       '<meta content=none name=robots>',
+      '<meta name="robots" content="max-snippet: -1, noindex">',
+      '<meta name="robots" content="noindex max-snippet:-1">',
       '<meta\n name = "googlebot"\n content = "noindex,nofollow" />',
     ]) {
       attesa(google(COMPLETA + meta), 'rosso', 'google-noindex');
@@ -723,6 +729,8 @@ await sezione('REGOLE', async () => {
   await caso('google: ciò che somiglia a noindex e non lo è', () => {
     for (const meta of [
       '<meta name="robots" content="index, follow, max-image-preview:large">',
+      '<meta name="robots" content="index, follow, max-image-preview: none">',
+      '<meta name="robots" content="index follow max-image-preview:none">',
       '<meta name="altrobot" content="noindex">',
       '<!-- <meta name="robots" content="noindex"> -->',
       `<script>var m = '<meta name="robots" content="noindex">';</script>`,
@@ -770,6 +778,55 @@ await sezione('REGOLE', async () => {
     attesa(con('<p>x</p>', 1), 'verde', 'google-ok');
   });
 
+  await caso('google: se il test di Google può indicizzarla, il noindex non conta', () => {
+    const html = `${COMPLETA}<meta name="robots" content="noindex">`;
+    const con = (esito) => google(html, {}, psi({ audit: { 'is-crawlable': esito } }));
+    attesa(con(1), 'verde', 'google-ok');
+    attesa(con(0), 'rosso', 'google-noindex');
+    attesa(con(null), 'rosso', 'google-noindex');
+  });
+  await caso('google: se la pagina la scrive il JavaScript, titolo e descrizione sono dubbi', () => {
+    const html = '<div id="root"></div>';
+    attesa(google(html), 'giallo', 'google-da-verificare');
+    attesa(google(`<title>x</title>${html}`), 'giallo', 'google-da-verificare');
+    attesa(google(COMPLETA + html), 'verde', 'google-ok');
+    const falliti = psi({ audit: { 'document-title': 0, 'meta-description': 0 } });
+    attesa(
+      google(html, {}, falliti),
+      'giallo',
+      'google-senza-titolo',
+      'google-senza-descrizione'
+    );
+  });
+  await caso('il controllo anti-bot che risponde 200 non è la pagina del sito', () => {
+    const NOINDEX = '<meta name="robots" content="noindex,nofollow">';
+    for (const html of [
+      `<html><head>${NOINDEX}<script src="/_Incapsula_Resource?SWJIYLWA=1"></script></head><body><iframe id="main-iframe" src="/_Incapsula_Resource?CWUDNSAI=9&incident_id=1">Request unsuccessful. Incapsula incident ID: 1</iframe></body></html>`,
+      `<html><head>${NOINDEX}<script src="/_Incapsula_Resource?SWJIYLWA=1"></script></head><body></body></html>`,
+      `<html><head><title>One moment, please...</title>${NOINDEX}</head><body>Please wait while your request is being verified...</body></html>`,
+      `<html><head><title>Just a moment...</title>${NOINDEX}</head><body><noscript>Enable JavaScript</noscript></body></html>`,
+      `<html><head><title>sito.example</title>${NOINDEX}</head><body><script>window._cf_chl_opt = {};</script></body></html>`,
+      '<html><title>You are being redirected...</title><noscript>Javascript is required.</noscript></html>',
+      '<html><body><script>var s={},sucuri_cloudproxy_js="";</script></body></html>',
+      `<html><head><title>Robot Challenge Screen</title>${NOINDEX}</head></html>`,
+      '<html><head><script>window.gokuProps = {};</script></head><body><div id="challenge-container"></div></body></html>',
+    ]) {
+      const p = pagina({ html });
+      assert.equal(htmlLeggibile(p), '', html);
+      attesa(valutaGoogle(null, p), 'nd', 'google-non-letto');
+    }
+    // La protezione c'è, ma la pagina è quella vera.
+    for (const aggiunta of [
+      '<h1>Trattoria</h1><script src="/_Incapsula_Resource?SWJIYLWA=1"></script>',
+      '<script src="/cdn-cgi/challenge-platform/scripts/jsd/main.js"></script>',
+      '<p>La pagina «Just a moment...» usa window._cf_chl_opt</p>',
+      '<svg><title>Just a moment...</title></svg>',
+    ]) {
+      const html = COMPLETA + aggiunta;
+      assert.equal(htmlLeggibile(pagina({ html })), html);
+    }
+  });
+
   await caso('una pagina di errore, vuota o di passaggio non si giudica', () => {
     for (const dati of [
       { stato: 403, html: '<meta name="robots" content="noindex">Accesso negato' },
@@ -803,6 +860,17 @@ await sezione('REGOLE', async () => {
       attesa(valutaSicurezza(pagina({ intestazioni })), 'giallo', 'sicurezza-senza-hsts');
     }
     attesa(valutaSicurezza(pagina({ httpVersoHttps: false })), 'giallo', 'sicurezza-http-aperto');
+  });
+  await caso('sicurezza: su una pagina di errore la mancanza di HSTS non dice niente', () => {
+    for (const dati of [
+      { stato: 403 },
+      { stato: 500 },
+      { html: '<title>Just a moment...</title>' },
+    ]) {
+      const p = pagina({ intestazioni: {}, ...dati });
+      attesa(valutaSicurezza(p), 'verde', 'sicurezza-ok-connessione');
+      attesa(valutaSicurezza({ ...p, httpVersoHttps: false }), 'giallo', 'sicurezza-http-aperto');
+    }
   });
 
   const GA = 'Google Tag Manager, Google Analytics';
@@ -848,9 +916,20 @@ await sezione('REGOLE', async () => {
     attesa(privacy([HIT], ''), 'rosso', 'privacy-ga-senza-consenso');
   });
   await caso('privacy: se il banner può esserci sfuggito non è rosso', () => {
-    // Disegnata dal JavaScript: nel codice il banner non si può vedere.
-    const guscio = `<div id="root"></div><script src="/app.js"></script>${LINK}`;
-    attesa(privacy([GTM], guscio), 'giallo', 'privacy-tracciatori-da-verificare');
+    // Con un framework il banner può stare nel suo JavaScript, anche se la pagina
+    // arriva già scritta.
+    for (const html of [
+      '<div id="root"></div><script src="/app.js"></script>',
+      '<div id="__next"><h1>Trattoria</h1></div>',
+      '<div id=__nuxt><h1>Trattoria</h1></div>',
+      '<div data-reactroot=""><h1>Trattoria</h1></div>',
+      '<div data-server-rendered="true"><h1>Trattoria</h1></div>',
+      '<my-app ng-version="17.0.0"><h1>Trattoria</h1></my-app>',
+      '<astro-island uid="1"><h1>Trattoria</h1></astro-island>',
+      '<h1>Trattoria</h1><script src="/_next/static/chunks/main-app.js"></script>',
+    ]) {
+      attesa(privacy([GTM], html + LINK), 'giallo', 'privacy-tracciatori-da-verificare');
+    }
     // Arriva da Tag Manager.
     const iubenda = 'https://cdn.iubenda.com/cs/iubenda_cs.js';
     attesa(privacy([GTM, iubenda], LINK), 'giallo', 'privacy-tracciatori-da-verificare');
@@ -861,6 +940,12 @@ await sezione('REGOLE', async () => {
       'privacy-tracciatori-da-verificare',
       'privacy-pagina-lunga'
     );
+  });
+  await caso('privacy: letta a metà e senza PSI non può essere verde', () => {
+    attesa(valutaPrivacy(null, LINK, true), 'giallo', 'privacy-pagina-lunga');
+    attesa(valutaPrivacy(null, '<p>x</p>', true), 'giallo', 'privacy-pagina-lunga');
+    // Con PSI i servizi contattati si sanno, e il link l'abbiamo trovato.
+    attesa(privacy(['https://prova.example/'], LINK, true), 'verde', 'privacy-ok');
   });
   await caso('privacy: la modalità di consenso di Google non copre gli altri servizi', () => {
     attesa(
@@ -981,6 +1066,19 @@ await sezione('REGOLE', async () => {
       '<script src="/js/cookiechoices.js"></script>',
       `<script>gtag('consent', 'default', {});</script>`,
       `cookie${' '.repeat(280)}rifiuta`,
+      '<p>Questo sito utilizza cookie. <button>OK</button></p>',
+      '<p>Questo sito fa uso di cookie. <button>Ho capito</button></p>',
+      '<p>Navigando acconsenti all’uso dei cookie</p>',
+      '<p>Cookie <button>Consenti tutti</button> <button>Nega</button></p>',
+      '<p>Cookie <button>Nega</button></p>',
+      '<p>Cookie <button>Personalizza</button> <button>Continua senza</button></p>',
+      '<p>Cookie <button>Continua senza</button></p>',
+      '<p>We use cookies <button>Allow all</button> <button>Decline</button></p>',
+      '<p>Cookies <button>Decline</button></p>',
+      '<p>Cookies <button>I agree</button></p>',
+      '<script src="https://app.legalblink.it/api/scripts/lb_cs.js"></script>',
+      '<script src="https://cdn.nibirumail.com/docs/scripts/nibirumail.cookie.min.js"></script>',
+      '<script src="/wp-content/plugins/gdpr-tools/main.js"></script>',
     ]) {
       assert.equal(bannerPresente(html), true, html);
     }
@@ -992,6 +1090,11 @@ await sezione('REGOLE', async () => {
       'https://sdk.privacy-center.org/x/loader.js',
       'https://cmp.prova.example/a.js',
       'https://prova.example/js/cookie-banner.min.js',
+      'https://prova.example/js/gdpr.js',
+      'https://prova.example/js/cookie_consent.js',
+      'https://assets.avacy-cdn.com/config/x.js',
+      'https://cdn.trustcommander.net/privacy/1/x.js',
+      'https://cdn.privacy-mgmt.com/unified/wrapperMessagingWithoutDetection.js',
     ]) {
       assert.equal(bannerPresente('<p>x</p>', [url]), true, url);
     }
@@ -1001,6 +1104,7 @@ await sezione('REGOLE', async () => {
       '<p>Ricetta dei cookie al burro</p>',
       `cookie${' '.repeat(320)}accetta`,
       '<!-- <script src="iubenda_cs.js"></script> -->',
+      '<footer><a href="/privacy-policy">Privacy policy</a> <a href="/cookie-policy.html">Cookie policy</a> <a href="/gdpr">GDPR</a> © Trattoria Prova</footer>',
     ]) {
       assert.equal(bannerPresente(html), false, html);
     }
@@ -1008,8 +1112,22 @@ await sezione('REGOLE', async () => {
       // Una libreria generica, che ogni negozio WooCommerce carica.
       'https://prova.example/js/js.cookie.min.js',
       'https://prova.example/?da=cookiebot.com',
+      'https://www.consulenza-gdpr.example/stile.css',
     ]) {
       assert.equal(bannerPresente('<p>x</p>', [url]), false, url);
+    }
+  });
+  await caso('commenti: dove si chiudono per un browser', () => {
+    for (const html of [
+      `<!-- x --!>${LINK}`,
+      `<!-->${LINK}`,
+      `<!--->${LINK}`,
+      `<!-- x -->${LINK}`,
+    ]) {
+      assert.equal(linkPrivacy(html), true, html);
+    }
+    for (const html of [`<!--!>${LINK}`, `<!-- x ->${LINK}`, `<!-- x --!${LINK}-->`]) {
+      assert.equal(linkPrivacy(html), false, html);
     }
   });
   await caso('link alla privacy: nel testo o nell’indirizzo di un link', () => {
@@ -1036,7 +1154,7 @@ await sezione('REGOLE', async () => {
   // il server.
   const riempi = (pezzo) => pezzo.repeat(Math.ceil(2_000_000 / pezzo.length));
   for (const pezzo of [
-    ' ', '.', 'a.', '<', '<!--', '<!-->', '<a', '<a href=', '<a href=x>', '<a "', "<a b='", '</a',
+    ' ', '.', 'a.', '<', '<!--', '<!-->', '--!', 'ok cookie ', 'gdpr', 'allow ', '<a', '<a href=', '<a href=x>', '<a "', "<a b='", '</a',
     '<script', '<script>', '<style></style', '<title>', '<svg>', '<div id=root>', 'cookie',
     'cookie ', 'cookie-', '/cookie', "consent' ", 'google-analytics.com', 'facebook.com/',
   ]) {
@@ -1055,7 +1173,7 @@ await sezione('REGOLE', async () => {
     });
   }
   await caso('un attributo da 2 MB si legge in fretta', () => {
-    for (const pezzo of ['width', 'width ', 'width= ', 'initial-scale ', ' ', ',', 'a:', '0']) {
+    for (const pezzo of ['width', 'width ', 'width= ', 'initial-scale ', ' ', ',', 'a:', '0', 'max-', 'max-snippet: ']) {
       const valore = riempi(pezzo);
       const inizio = performance.now();
       valutaTelefono(null, `<meta name=viewport content="${valore}">`);
