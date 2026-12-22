@@ -1,0 +1,8 @@
+{
+  "richieste": [
+    "https://www.trattoria-prova.example/",
+    "https://www.trattoria-prova.example/stile.css",
+    "https://www.trattoria-prova.example/foto.jpg"
+  ],
+  "html": "<!doctype html><html lang=\"it\"><head><meta charset=\"utf-8\"><title>Trattoria Prova</title></head><body><h1>Trattoria Prova</h1><footer><a href=\"/privacy\">Informativa privacy</a></footer></body></html>"
+}

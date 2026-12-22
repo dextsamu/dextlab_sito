@@ -20,7 +20,17 @@ import https from 'node:https';
 import net from 'node:net';
 import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
 import { scaricaPagina, urlRipiego } from '../src/lib/analisi/scarica.ts';
+import { PAROLA_SEMAFORO, TESTI, TITOLI_AREA } from '../src/lib/analisi/testi.ts';
+import { bannerPresente, linkPrivacy, trovaTraccianti } from '../src/lib/analisi/traccianti.ts';
 import { ErroreAnalisi, ipPubblico, normalizzaUrl, risolviPubblico } from '../src/lib/analisi/url.ts';
+import {
+  htmlLeggibile,
+  valutaGoogle,
+  valutaPrivacy,
+  valutaSicurezza,
+  valutaTelefono,
+  valutaVelocita,
+} from '../src/lib/analisi/verifiche.ts';
 
 let casi = 0;
 let errori = 0;
@@ -596,6 +606,471 @@ await sezione('SCARICA', async () => {
   }
 
   for (const chiudi of aperti) chiudi();
+});
+
+await sezione('REGOLE', async () => {
+  const prodotti = new Set();
+  /** Confronta semaforo e codici, e ricorda i codici per il controllo dei testi. */
+  const attesa = (voce, semaforo, ...codici) => {
+    for (const codice of voce.codici) prodotti.add(codice);
+    assert.deepEqual([voce.semaforo, ...voce.codici], [semaforo, ...codici]);
+  };
+  const VIEWPORT = '<meta name="viewport" content="width=device-width, initial-scale=1">';
+  const COMPLETA = `<title>Trattoria</title><meta name="description" content="Cucina di casa">${VIEWPORT}`;
+  const LINK = '<a href="/privacy">Privacy</a>';
+  const BANNER = '<div>Usiamo i cookie <button>Accetta</button></div>';
+  const GTM = 'https://www.googletagmanager.com/gtm.js?id=GTM-PROVA';
+  const HIT = 'https://www.google-analytics.com/g/collect?v=2&tid=G-X';
+  const psi = (dati = {}) => ({ punteggio: 0.95, lcpMs: 1200, audit: {}, richieste: [], ...dati });
+  const fixture = (nome) =>
+    JSON.parse(readFileSync(new URL(`fixtures/analisi/${nome}.json`, import.meta.url), 'utf8'));
+  const pagina = (dati = {}) => ({
+    urlFinale: 'https://trattoria-prova.example/',
+    stato: 200,
+    https: true,
+    certificatoValido: true,
+    httpVersoHttps: true,
+    intestazioni: { 'strict-transport-security': 'max-age=31536000' },
+    html: COMPLETA,
+    troncata: false,
+    ...dati,
+  });
+
+  await caso('velocità: le fasce di Google', () => {
+    for (const [punteggio, semaforo, codice] of [
+      [0.95, 'verde', 'velocita-buona'],
+      [0.9, 'verde', 'velocita-buona'],
+      [0.89, 'giallo', 'velocita-media'],
+      [0.6, 'giallo', 'velocita-media'],
+      [0.5, 'giallo', 'velocita-media'],
+      [0.49, 'rosso', 'velocita-lenta'],
+      [0.3, 'rosso', 'velocita-lenta'],
+    ]) {
+      attesa(valutaVelocita(psi({ punteggio })), semaforo, codice);
+    }
+  });
+  await caso('velocità: senza PSI o senza punteggio è nd', () => {
+    attesa(valutaVelocita(null), 'nd', 'velocita-non-disponibile');
+    attesa(valutaVelocita(psi({ punteggio: null })), 'nd', 'velocita-non-disponibile');
+  });
+  await caso('velocità: punteggio e secondi stanno nei valori', () => {
+    const v = valutaVelocita(psi({ punteggio: 0.57, lcpMs: 4260 }));
+    assert.deepEqual(v.valori, { punteggio: '57', lcp: '4,3' });
+    assert.deepEqual(valutaVelocita(psi({ lcpMs: null })).valori, { punteggio: '95' });
+  });
+
+  await caso('telefono: viewport presente, in qualsiasi grafia', () => {
+    for (const meta of [
+      VIEWPORT,
+      "<META CONTENT='initial-scale=1; WIDTH = device-width' NAME='Viewport'>",
+      '<meta content=width=device-width name=viewport />',
+    ]) {
+      attesa(valutaTelefono(null, meta), 'verde', 'telefono-ok');
+    }
+  });
+  await caso('telefono: senza viewport è rosso', () => {
+    attesa(valutaTelefono(null, '<title>x</title>'), 'rosso', 'telefono-senza-viewport');
+    attesa(valutaTelefono(psi(), `<!-- ${VIEWPORT} -->`), 'rosso', 'telefono-senza-viewport');
+  });
+  await caso('telefono: larghezza fissa è rosso', () => {
+    const html = '<meta name="viewport" content="width=1024, initial-scale=1">';
+    attesa(valutaTelefono(null, html), 'rosso', 'telefono-larghezza-fissa');
+    // L'audit passa con una larghezza qualsiasi: qui non scagiona.
+    const dati = psi({ audit: { viewport: 1 } });
+    attesa(valutaTelefono(dati, html), 'rosso', 'telefono-larghezza-fissa');
+  });
+  await caso('telefono: se altri segnali dicono che si adatta, non è rosso', () => {
+    const scala = '<meta name="viewport" content="initial-scale=1">';
+    attesa(valutaTelefono(null, scala), 'giallo', 'telefono-da-verificare');
+    const dati = psi({ audit: { viewport: 1 } });
+    attesa(valutaTelefono(dati, '<p>x</p>'), 'giallo', 'telefono-da-verificare');
+  });
+  await caso('telefono: gli audit falliti sono gialli', () => {
+    const con = (audit) => valutaTelefono(psi({ audit }), VIEWPORT);
+    attesa(con({ viewport: 0 }), 'giallo', 'telefono-adattamento');
+    attesa(con({ 'viewport-insight': 0 }), 'giallo', 'telefono-adattamento');
+    attesa(con({ 'font-size': 0.4 }), 'giallo', 'telefono-testi-piccoli');
+    attesa(con({ 'tap-targets': 0.9 }), 'giallo', 'telefono-pulsanti-vicini');
+    attesa(con({ 'tap-targets': 0, 'target-size': 0 }), 'giallo', 'telefono-pulsanti-vicini');
+  });
+  await caso('telefono: un audit assente o nullo non è un fallimento', () => {
+    const dati = psi({ audit: { 'font-size': null, 'target-size': 1 } });
+    attesa(valutaTelefono(dati, VIEWPORT), 'verde', 'telefono-ok');
+  });
+  await caso('telefono: pagina non letta, contano solo gli audit', () => {
+    const con = (audit) => valutaTelefono(psi({ audit }), '');
+    attesa(valutaTelefono(null, ''), 'nd', 'telefono-non-letto');
+    attesa(valutaTelefono(psi(), ' \n'), 'nd', 'telefono-non-letto');
+    attesa(con({ 'target-size': 0 }), 'giallo', 'telefono-pulsanti-vicini');
+    attesa(con({ viewport: 1 }), 'verde', 'telefono-ok-google');
+  });
+
+  const google = (html, intestazioni = {}, dati = null) =>
+    valutaGoogle(dati, pagina({ html, intestazioni }));
+  await caso('google: titolo e descrizione presenti', () => {
+    attesa(google(COMPLETA), 'verde', 'google-ok');
+  });
+  await caso('google: noindex nei meta, in qualsiasi grafia', () => {
+    for (const meta of [
+      '<meta name="robots" content="noindex">',
+      "<META CONTENT='follow, NoIndex' NAME='ROBOTS'>",
+      '<meta content=none name=robots>',
+      '<meta\n name = "googlebot"\n content = "noindex,nofollow" />',
+    ]) {
+      attesa(google(COMPLETA + meta), 'rosso', 'google-noindex');
+    }
+  });
+  await caso('google: ciò che somiglia a noindex e non lo è', () => {
+    for (const meta of [
+      '<meta name="robots" content="index, follow, max-image-preview:large">',
+      '<meta name="altrobot" content="noindex">',
+      '<!-- <meta name="robots" content="noindex"> -->',
+      `<script>var m = '<meta name="robots" content="noindex">';</script>`,
+      '<p>Come togliere il noindex</p>',
+    ]) {
+      attesa(google(COMPLETA + meta), 'verde', 'google-ok');
+    }
+  });
+  await caso('google: x-robots-tag, con e senza il nome del robot', () => {
+    for (const valore of [
+      'noindex',
+      'NOINDEX, nofollow',
+      'none',
+      'googlebot: noindex',
+      'otherbot: nofollow, googlebot: nofollow, noindex',
+      'max-snippet: 20, noindex',
+    ]) {
+      attesa(google(COMPLETA, { 'x-robots-tag': valore }), 'rosso', 'google-noindex');
+    }
+    for (const valore of [
+      'nofollow',
+      'otherbot: noindex',
+      'otherbot: nofollow, noindex',
+      'googlebot: nofollow, otherbot: noindex',
+      'googlebot-news: noindex',
+    ]) {
+      attesa(google(COMPLETA, { 'x-robots-tag': valore }), 'verde', 'google-ok');
+    }
+  });
+  await caso('google: titolo o descrizione mancanti', () => {
+    const descrizione = '<meta name="description" content="Cucina di casa">';
+    for (const html of ['', '<title> </title>', '<svg><title>Logo</title></svg>']) {
+      attesa(google(descrizione + html), 'giallo', 'google-senza-titolo');
+    }
+    for (const html of ['', '<meta name="description" content=" ">']) {
+      attesa(google(`<title>x</title>${html}`), 'giallo', 'google-senza-descrizione');
+    }
+  });
+  await caso('google: gli audit contano, se ci sono', () => {
+    const con = (html, esito) =>
+      google(html, {}, psi({ audit: { 'document-title': esito, 'meta-description': esito } }));
+    attesa(con(COMPLETA, 0), 'giallo', 'google-senza-titolo', 'google-senza-descrizione');
+    attesa(con(COMPLETA, null), 'verde', 'google-ok');
+    // Li scrive il JavaScript: Google li vede, dire che mancano sarebbe falso.
+    attesa(con('<p>x</p>', 1), 'verde', 'google-ok');
+  });
+
+  await caso('una pagina di errore, vuota o di passaggio non si giudica', () => {
+    for (const dati of [
+      { stato: 403, html: '<meta name="robots" content="noindex">Accesso negato' },
+      { stato: 503 },
+      { html: ' \n ' },
+      // Il controllo anti-bot di alcuni hosting: risponde 202 e rimanda altrove.
+      { stato: 202, html: '<meta http-equiv="refresh" content="0;/.well-known/captcha/?r=%2F">' },
+    ]) {
+      const p = pagina(dati);
+      assert.equal(htmlLeggibile(p), '');
+      attesa(valutaGoogle(psi({ audit: { 'document-title': 0 } }), p), 'nd', 'google-non-letto');
+      attesa(valutaSicurezza(p), 'verde', 'sicurezza-ok');
+    }
+    for (const aggiunta of ['', '<meta http-equiv="refresh" content="300; url=/">']) {
+      const html = COMPLETA + aggiunta;
+      assert.equal(htmlLeggibile(pagina({ html })), html);
+    }
+  });
+
+  await caso('sicurezza: tutto a posto', () => {
+    attesa(valutaSicurezza(pagina()), 'verde', 'sicurezza-ok');
+    attesa(valutaSicurezza(pagina({ httpVersoHttps: null })), 'verde', 'sicurezza-ok');
+  });
+  await caso('sicurezza: senza HTTPS e certificato non valido sono rossi diversi', () => {
+    const http = pagina({ https: false, certificatoValido: null, httpVersoHttps: false });
+    attesa(valutaSicurezza(http), 'rosso', 'sicurezza-senza-https');
+    attesa(valutaSicurezza(pagina({ certificatoValido: false })), 'rosso', 'sicurezza-certificato');
+  });
+  await caso('sicurezza: senza HSTS o senza rimando è giallo', () => {
+    for (const intestazioni of [{}, { 'strict-transport-security': 'max-age=0' }]) {
+      attesa(valutaSicurezza(pagina({ intestazioni })), 'giallo', 'sicurezza-senza-hsts');
+    }
+    attesa(valutaSicurezza(pagina({ httpVersoHttps: false })), 'giallo', 'sicurezza-http-aperto');
+  });
+
+  const GA = 'Google Tag Manager, Google Analytics';
+  for (const [nome, semaforo, codice, tracciatori] of [
+    ['privacy-meta-pixel', 'rosso', 'privacy-meta-pixel', 'Meta Pixel'],
+    ['privacy-ga-senza-consenso', 'rosso', 'privacy-ga-senza-consenso', GA],
+    ['privacy-ga-consent-mode', 'giallo', 'privacy-ga-consent-mode', GA],
+    ['privacy-gtm-con-banner', 'giallo', 'privacy-tracciatori-da-verificare', 'Google Tag Manager'],
+    ['privacy-gtm-senza-banner', 'rosso', 'privacy-tracciatori-senza-banner', 'Google Tag Manager'],
+    ['privacy-pulito', 'verde', 'privacy-ok', undefined],
+    ['privacy-solo-html', 'giallo', 'privacy-tracciatori-nel-codice', 'Meta Pixel'],
+  ]) {
+    await caso(`privacy, ${nome}: ${semaforo}`, () => {
+      const { richieste, html } = fixture(nome);
+      const voce = valutaPrivacy(richieste && psi({ richieste }), html);
+      attesa(voce, semaforo, codice);
+      assert.equal(voce.valori.tracciatori, tracciatori);
+    });
+  }
+  const privacy = (richieste, html, ...resto) => valutaPrivacy(psi({ richieste }), html, ...resto);
+  await caso('privacy: dal solo codice, mai rosso', () => {
+    attesa(valutaPrivacy(null, LINK), 'verde', 'privacy-ok-solo-codice');
+    const html = `<script async src="${GTM}"></script>`;
+    attesa(valutaPrivacy(null, html + LINK), 'giallo', 'privacy-tracciatori-nel-codice');
+  });
+  await caso('privacy: nessun tracciatore ma nessun link è giallo', () => {
+    attesa(privacy(['https://prova.example/'], '<p>x</p>'), 'giallo', 'privacy-link-assente');
+  });
+  await caso('privacy: solo Google Fonts è giallo', () => {
+    attesa(privacy(['https://fonts.gstatic.com/s/a.woff2'], LINK), 'giallo', 'privacy-google-fonts');
+    for (const html of [
+      '<link rel=stylesheet href="//fonts.googleapis.com/css?family=Lato">',
+      '<style>@import url(https://fonts.googleapis.com/css?family=Lato);</style>',
+    ]) {
+      attesa(valutaPrivacy(null, html + LINK), 'giallo', 'privacy-google-fonts');
+    }
+  });
+  await caso('privacy: pagina non letta, contano solo le prove chiare', () => {
+    attesa(valutaPrivacy(null, ''), 'nd', 'privacy-non-letta');
+    attesa(privacy([GTM], ' '), 'nd', 'privacy-non-letta');
+    const pixel = 'https://connect.facebook.net/it_IT/fbevents.js';
+    attesa(privacy([pixel], ''), 'rosso', 'privacy-meta-pixel');
+    attesa(privacy([HIT], ''), 'rosso', 'privacy-ga-senza-consenso');
+  });
+  await caso('privacy: se il banner può esserci sfuggito non è rosso', () => {
+    // Disegnata dal JavaScript: nel codice il banner non si può vedere.
+    const guscio = `<div id="root"></div><script src="/app.js"></script>${LINK}`;
+    attesa(privacy([GTM], guscio), 'giallo', 'privacy-tracciatori-da-verificare');
+    // Arriva da Tag Manager.
+    const iubenda = 'https://cdn.iubenda.com/cs/iubenda_cs.js';
+    attesa(privacy([GTM, iubenda], LINK), 'giallo', 'privacy-tracciatori-da-verificare');
+    // Letta a metà: banner e link stanno spesso in fondo.
+    attesa(
+      privacy([GTM], '<p>x</p>', true),
+      'giallo',
+      'privacy-tracciatori-da-verificare',
+      'privacy-pagina-lunga'
+    );
+  });
+  await caso('privacy: la modalità di consenso di Google non copre gli altri servizi', () => {
+    attesa(
+      privacy([`${HIT}&gcs=G100`, 'https://static.hotjar.com/c/hotjar-1.js'], LINK),
+      'giallo',
+      'privacy-ga-consent-mode',
+      'privacy-tracciatori-da-verificare'
+    );
+  });
+  await caso('privacy: gli invii a Google Analytics', () => {
+    const invio = (url) => {
+      const t = trovaTraccianti([url], '');
+      return [t.gaHitSenzaConsenso, t.gaConsentMode];
+    };
+    assert.deepEqual(invio(HIT), [true, false]);
+    assert.deepEqual(invio(`${HIT}&gcs=G111`), [false, true]);
+    // Google aggiunge `gcd` a ogni invio: con sole «l» il consenso non è gestito.
+    assert.deepEqual(invio(`${HIT}&gcd=13l3l3l3l1`), [false, false]);
+    assert.deepEqual(invio(`${HIT}&gcd=13p3p3p3p5`), [false, true]);
+    // I parametri sono nel corpo, che qui non si vede: non è una prova.
+    assert.deepEqual(invio('https://www.google-analytics.com/collect'), [false, false]);
+    assert.deepEqual(invio('https://prova.example/g/collect?tid=G-X'), [false, false]);
+  });
+  await caso('privacy: il Meta Pixel è solo fbevents.js o /tr', () => {
+    const t = (url) => trovaTraccianti([url], '');
+    assert.equal(t('https://www.facebook.com/tr/?id=1').metaPixel, true);
+    assert.equal(t('https://www.facebook.com/tr?id=1').metaPixel, true);
+    for (const url of [
+      'https://connect.facebook.net/it_IT/sdk.js',
+      'https://www.facebook.com/plugins/page.php?href=x',
+      'https://www.facebook.com/trattoria',
+    ]) {
+      assert.equal(t(url).metaPixel, false, url);
+      assert.deepEqual(t(url).altri, ['Facebook'], url);
+    }
+  });
+  await caso('privacy: ogni servizio ha il suo nome, una volta sola', () => {
+    const richieste = [
+      GTM,
+      HIT,
+      'https://static.hotjar.com/c/hotjar-1.js',
+      'https://www.clarity.ms/tag/x',
+      'https://stats.g.doubleclick.net/g/collect',
+      'https://snap.licdn.com/li.lms-analytics/insight.min.js',
+      'https://analytics.tiktok.com/i18n/pixel/events.js',
+      'https://script.hotjar.com/modules.js',
+    ];
+    assert.deepEqual(trovaTraccianti(richieste, '').altri, [
+      'Google Tag Manager',
+      'Google Analytics',
+      'Hotjar',
+      'Microsoft Clarity',
+      'Google DoubleClick',
+      'LinkedIn Insight Tag',
+      'TikTok Pixel',
+    ]);
+  });
+  const niente = (t) => !t.metaPixel && t.altri.length === 0 && !t.googleFonts;
+  await caso('privacy: un indirizzo che nomina un tracciatore non è un tracciatore', () => {
+    for (const url of [
+      'https://prova.example/?da=hotjar.com',
+      'https://prova.example/www.googletagmanager.com/gtm.js',
+      'https://nonhotjar.com/x.js',
+      'https://hotjar.com.prova.example/x.js',
+      'data:text/plain,hotjar.com',
+      'non un indirizzo',
+    ]) {
+      assert.ok(niente(trovaTraccianti([url], '')), url);
+    }
+  });
+  await caso('privacy: nel codice conta solo ciò che si carica', () => {
+    for (const html of [
+      '<p>Seguici su Facebook: facebook.com/trattoria, o su hotjar.com</p>',
+      '<a href="https://www.facebook.com/trattoria">Facebook</a>',
+      `<!-- <script src="${GTM}"></script> -->`,
+      `<script type="text/plain" data-cookieconsent="statistics" src="${GTM}"></script>`,
+      '<script type="application/ld+json">{"sameAs":"https://www.facebook.com/tr"}</script>',
+      '<script>var pagina = "https://www.facebook.com/trattoria";</script>',
+      '<link rel="dns-prefetch" href="//www.googletagmanager.com">',
+      '<img src="/foto.jpg?da=hotjar.com">',
+    ]) {
+      assert.ok(niente(trovaTraccianti([], html)), html);
+    }
+  });
+  await caso('privacy: i modi in cui un tracciatore sta nel codice', () => {
+    for (const [html, nome] of [
+      [`<SCRIPT SRC='${GTM}'></SCRIPT>`, 'Google Tag Manager'],
+      ['<iframe src=//www.facebook.com/plugins/page.php?x=1></iframe>', 'Facebook'],
+      ['<script>a.src="https:\\/\\/static.hotjar.com\\/c\\/hotjar-"+id</script>', 'Hotjar'],
+      [`<script>g.src = 'http://www' + '.google-analytics.com/ga.js';</script>`, 'Google Analytics'],
+    ]) {
+      const t = trovaTraccianti([], html);
+      assert.deepEqual(t.altri, [nome], html);
+      assert.equal(t.soloHtml, true);
+    }
+    const pixel = '<img src="https://www.facebook.com/tr?id=1&amp;noscript=1">';
+    assert.equal(trovaTraccianti([], pixel).metaPixel, true);
+  });
+  await caso('privacy: nel codice ma non contattato, aspetta il consenso', () => {
+    const t = trovaTraccianti(['https://prova.example/'], `<script src="${GTM}"></script>`);
+    assert.ok(niente(t));
+    assert.equal(t.soloHtml, false);
+  });
+
+  await caso('banner: nel codice o fra le richieste', () => {
+    for (const html of [
+      BANNER,
+      '<script src="https://consent.cookiebot.com/uc.js"></script>',
+      '<div class="cmplz-cookiebanner"></div>',
+      '<script src="/js/cookiechoices.js"></script>',
+      `<script>gtag('consent', 'default', {});</script>`,
+      `cookie${' '.repeat(280)}rifiuta`,
+    ]) {
+      assert.equal(bannerPresente(html), true, html);
+    }
+    for (const url of [
+      'https://consent.cookiebot.eu/uc.js',
+      'https://cdn-cookieyes.com/client_data/x/script.js',
+      'https://cdn.cookielaw.org/scripttemplates/otSDKStub.js',
+      'https://app.usercentrics.eu/browser-ui/latest/loader.js',
+      'https://sdk.privacy-center.org/x/loader.js',
+      'https://cmp.prova.example/a.js',
+      'https://prova.example/js/cookie-banner.min.js',
+    ]) {
+      assert.equal(bannerPresente('<p>x</p>', [url]), true, url);
+    }
+  });
+  await caso('banner: ciò che non lo è', () => {
+    for (const html of [
+      '<p>Ricetta dei cookie al burro</p>',
+      `cookie${' '.repeat(320)}accetta`,
+      '<!-- <script src="iubenda_cs.js"></script> -->',
+    ]) {
+      assert.equal(bannerPresente(html), false, html);
+    }
+    for (const url of [
+      // Una libreria generica, che ogni negozio WooCommerce carica.
+      'https://prova.example/js/js.cookie.min.js',
+      'https://prova.example/?da=cookiebot.com',
+    ]) {
+      assert.equal(bannerPresente('<p>x</p>', [url]), false, url);
+    }
+  });
+  await caso('link alla privacy: nel testo o nell’indirizzo di un link', () => {
+    for (const html of [
+      LINK,
+      '<A HREF=/note.html><span>Informativa sulla PRIVACY</span></A>',
+      '<a href="https://www.iubenda.com/privacy-policy/1">Leggi</a>',
+      '<a href="https://sites.google.com/view/trattoria/privacy">Leggi</a>',
+      '<a href="/trattamento.pdf">Trattamento dei dati personali</a>',
+    ]) {
+      assert.equal(linkPrivacy(html), true, html);
+    }
+    for (const html of [
+      '<p>Rispettiamo la tua privacy</p><a href="/">Home</a>',
+      `<!-- ${LINK} -->`,
+      // La nota di reCAPTCHA: è l'informativa di Google, non del sito.
+      '<a href="https://policies.google.com/privacy">Privacy Policy</a>',
+    ]) {
+      assert.equal(linkPrivacy(html), false, html);
+    }
+  });
+
+  // L'HTML lo scrive uno sconosciuto: nessuna di queste pagine deve tenere fermo
+  // il server.
+  const riempi = (pezzo) => pezzo.repeat(Math.ceil(2_000_000 / pezzo.length));
+  for (const pezzo of [
+    ' ', '.', 'a.', '<', '<!--', '<!-->', '<a', '<a href=', '<a href=x>', '<a "', "<a b='", '</a',
+    '<script', '<script>', '<style></style', '<title>', '<svg>', '<div id=root>', 'cookie',
+    'cookie ', 'cookie-', '/cookie', "consent' ", 'google-analytics.com', 'facebook.com/',
+  ]) {
+    await caso(`2 MB di ${JSON.stringify(pezzo)} si leggono in fretta`, () => {
+      for (const html of [riempi(pezzo), `<script>${riempi(pezzo)}</script>`]) {
+        const p = pagina({ html });
+        const inizio = performance.now();
+        htmlLeggibile(p);
+        valutaTelefono(null, html);
+        valutaGoogle(null, p);
+        valutaPrivacy(null, html);
+        valutaPrivacy(psi({ richieste: [GTM] }), html);
+        const ms = Math.round(performance.now() - inizio);
+        assert.ok(ms < 1500, `${ms} ms`);
+      }
+    });
+  }
+  await caso('un attributo da 2 MB si legge in fretta', () => {
+    for (const pezzo of ['width', 'width ', 'width= ', 'initial-scale ', ' ', ',', 'a:', '0']) {
+      const valore = riempi(pezzo);
+      const inizio = performance.now();
+      valutaTelefono(null, `<meta name=viewport content="${valore}">`);
+      google(`<meta name=robots content="${valore}">`, { 'x-robots-tag': valore });
+      htmlLeggibile(pagina({ html: `<meta http-equiv=refresh content="0${valore}">` }));
+      const ms = Math.round(performance.now() - inizio);
+      assert.ok(ms < 1500, `${JSON.stringify(pezzo)}: ${ms} ms`);
+    }
+  });
+
+  await caso('ogni codice prodotto ha un testo, e nessun testo è di troppo', () => {
+    assert.deepEqual(Object.keys(TESTI).sort(), [...prodotti].sort());
+    assert.equal(Object.keys(TITOLI_AREA).length, 5);
+    assert.equal(Object.keys(PAROLA_SEMAFORO).length, 4);
+  });
+  await caso('testi: frasi intere, senza verdetti né cifre', () => {
+    for (const [codice, { frase, rischio = '.' }] of Object.entries(TESTI)) {
+      for (const testo of [frase, rischio]) {
+        assert.match(testo, /\.$/, codice);
+        assert.doesNotMatch(testo, /a norma|sanzion|\bmult[ae]\b|illegal|€|\d/i, codice);
+      }
+    }
+  });
 });
 
 console.log(`\n[analisi] ${casi} casi, ${errori === 0 ? 'tutti come atteso' : 'CON ERRORI'}.`);

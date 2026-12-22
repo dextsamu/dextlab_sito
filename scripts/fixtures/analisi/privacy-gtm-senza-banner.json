@@ -1,0 +1,7 @@
+{
+  "richieste": [
+    "https://www.trattoria-prova.example/",
+    "https://www.googletagmanager.com/gtag/js?id=G-PROVA"
+  ],
+  "html": "<!doctype html><html lang=\"it\"><head><meta charset=\"utf-8\"><title>Trattoria Prova</title></head><body><h1>Trattoria Prova</h1><footer><a href=\"/privacy\">Informativa privacy</a></footer></body></html>"
+}

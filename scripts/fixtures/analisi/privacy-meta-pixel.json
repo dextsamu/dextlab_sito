@@ -1,0 +1,8 @@
+{
+  "richieste": [
+    "https://www.trattoria-prova.example/",
+    "https://connect.facebook.net/en_US/fbevents.js",
+    "https://www.facebook.com/tr/?id=1&ev=PageView"
+  ],
+  "html": "<!doctype html><html lang=\"it\"><head><meta charset=\"utf-8\"><title>Trattoria Prova</title></head><body><h1>Trattoria Prova</h1><div id=\"avviso\">Usiamo i cookie. <button>Accetta</button> <button>Rifiuta</button></div><footer><a href=\"/privacy\">Informativa privacy</a></footer></body></html>"
+}
