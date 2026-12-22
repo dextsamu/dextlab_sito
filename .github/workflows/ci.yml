@@ -1443,6 +1443,58 @@ jobs:
           [ "$code" = "403" ] || { echo "::error::atteso 403, ricevuto $code"; exit 1; }
           echo "  ok    origine esterna -> 403"
 
+      # L'indirizzo lo scrive uno sconosciuto ed è il nostro server a chiamarlo:
+      # qui si prova sull'endpoint vero che gli indirizzi interni si rifiutano,
+      # che gli errori di battitura non consumano il limite e che il limite c'è.
+      # Nessun caso esce in rete: il nome interno sta in /etc/hosts.
+      - name: L'analisi rifiuta gli indirizzi interni e chiede il limite
+        run: |
+          fail=0
+          sql() { PGPASSWORD=dext_ci psql -h 127.0.0.1 -U dext -d dext -tAc "$1"; }
+          chiama() { curl -s -w ' %{http_code}' "$@" http://127.0.0.1:4321/api/analisi; }
+          atteso() {
+            if [ "$2" = "$3" ]; then echo "  ok    $1 -> $3"
+            else echo "::error::$1: $3, atteso $2"; fail=1; fi
+          }
+          no() { echo "{\"ok\":false,\"errore\":\"$1\"} $2"; }
+          consumati() { sql "select coalesce(sum(hits), 0) from rate_limits where rl_key like 'analisi:%'"; }
+
+          atteso 'indirizzo di loopback' "$(no host-locale 400)" "$(chiama -d 'url=http://127.0.0.1/')"
+          # La porta si controlla prima dell'host.
+          atteso 'porta del nostro server' "$(no porta 400)" "$(chiama -d 'url=http://127.0.0.1:4321/')"
+          atteso 'schema ftp' "$(no schema 400)" "$(chiama -d 'url=ftp://x.it')"
+          atteso 'campo assente' "$(no vuoto 400)" "$(chiama -d 'altro=x')"
+          atteso 'campo ripetuto' "$(no formato 400)" "$(chiama -d 'url=a.it' -d 'url=b.it')"
+          atteso 'campo mandato come file' "$(no formato 400)" "$(chiama -F 'url=@package.json')"
+          atteso 'corpo JSON' "$(no formato 400)" "$(chiama -H 'Content-Type: application/json' -d '{"url":"a.it"}')"
+
+          # Stessa regola degli altri endpoint: senza Origin si passa, da un altro sito no.
+          atteso 'Origin del sito' "$(no schema 400)" "$(chiama -H 'Origin: http://127.0.0.1:4321' -d 'url=ftp://x.it')"
+          atteso 'Origin estranea' 403 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://altro.example' \
+            -d 'url=ftp://x.it' http://127.0.0.1:4321/api/analisi)"
+
+          for i in 1 2 3 4 5 6; do res=$(chiama -d 'url=ftp://x.it'); done
+          atteso 'sesto indirizzo non valido' "$(no schema 400)" "$res"
+          atteso 'limite consumato dagli indirizzi non validi' 0 "$(consumati)"
+
+          # Un referto recente si restituisce subito, senza consumare il limite.
+          sql "insert into site_analyses (id, chiave, host, referto) values ('ci_referto_gia_pronto', 'https://gia-visto.esempio.it', 'gia-visto.esempio.it', '{}')" > /dev/null
+          atteso 'referto recente' '{"ok":true,"id":"ci_referto_gia_pronto"} 200' "$(chiama -d 'url=gia-visto.esempio.it')"
+          atteso 'limite consumato dal referto recente' 0 "$(consumati)"
+          curl -s -D - -o /dev/null -d 'url=gia-visto.esempio.it' http://127.0.0.1:4321/api/analisi \
+            | grep -qi '^cache-control: no-store' || { echo "::error::manca Cache-Control: no-store"; fail=1; }
+
+          # Un nome dall'aria pubblica che porta nella rete interna: 5 tentativi l'ora.
+          echo '10.0.0.1 interno.esempio.it' | sudo tee -a /etc/hosts > /dev/null
+          for i in 1 2 3 4 5; do
+            atteso "nome che punta all'interno ($i)" "$(no host-privato 400)" "$(chiama -d 'url=interno.esempio.it')"
+          done
+          atteso 'oltre il limite' "$(no limite 429)" "$(chiama -d 'url=interno.esempio.it')"
+
+          sql "delete from site_analyses where id = 'ci_referto_gia_pronto'" > /dev/null
+          sql "delete from rate_limits where rl_key like 'analisi:%'" > /dev/null
+          exit $fail
+
       # Regressione: il controllo di origine di Astro confronta Origin con
       # url.origin, e l'adapter Node ricava lo schema dal socket ignorando
       # X-Forwarded-Proto. Dietro un proxy che termina il TLS diventa
