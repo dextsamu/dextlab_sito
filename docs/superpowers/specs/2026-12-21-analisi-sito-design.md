@@ -1,6 +1,6 @@
 # Analisi gratuita del sito: design
 
-Data: 2026-12-21. Stato: in revisione.
+Data: 2026-12-21. Stato: decisioni confermate da Samuele il 2026-12-21, in attesa di approvazione finale.
 
 ## Perché
 
@@ -24,15 +24,19 @@ Questo è il primo di due progetti. Il secondo, gli effetti grafici "wow" sul re
    - **Sicurezza:** HTTPS attivo, redirect da http a https, certificato valido, intestazioni di sicurezza di base.
    - **Privacy e cookie:** servizi esterni che tracciano (Google Analytics/Tag Manager, Meta Pixel, ecc.) caricati all'apertura, cioè prima di qualsiasi consenso; presenza di un banner cookie; presenza di un link alla privacy policy.
 5. **In fondo al referto, due azioni:**
-   - **"Ricevi il referto via email":** email più consenso privacy (casella non spuntata). Arriva un'email con il riassunto e il link alla pagina permanente del referto.
+   - **"Ricevi il referto via email":** email più due caselle, entrambe non spuntate e separate:
+     - obbligatoria per l'invio: consenso a ricevere il referto;
+     - facoltativa: "Posso ricontattarti per proporti come sistemarlo".
+
+     L'email contiene **solo** il link alla pagina permanente del referto e il riassunto dei semafori. Niente testo libero inserito dal visitatore, così che non possa essere usata per mandare messaggi a terzi.
    - **"Sistemiamolo insieme":** porta al modulo contatti della homepage con il messaggio precompilato ("Ho analizzato <url> con il vostro strumento…") e un campo nascosto con l'id dell'analisi.
 6. **La pagina permanente** `/analisi/<id>` mostra lo stesso referto, con la data dell'analisi. Si può girare a un socio e stampare in PDF dal browser; serve un CSS di stampa curato. L'`id` non è indovinabile (casuale, almeno 16 caratteri). La pagina non è indicizzata (`noindex`) e non compare nella sitemap.
 7. **Lingua:** italiano, più inglese come il resto del sito.
 
 ## Cosa riceve Samuele
 
-- **Admin, nuova sezione "Analisi":** elenco con data, sito, esito per area, email (se lasciata) e link al referto. Le analisi con email sono evidenziate, perché sono i contatti.
-- **Notifica** (email e Telegram, come per i contatti) solo quando qualcuno chiede il referto via email o clicca "Sistemiamolo" e invia il modulo. Non a ogni analisi.
+- **Admin, nuova sezione "Analisi":** elenco con data, sito, esito per area, email (se lasciata) e link al referto. Sono evidenziate come contatti da richiamare **solo** le analisi con il consenso al ricontatto; quelle con solo l'invio del referto mostrano l'email, ma senza invito a ricontattare.
+- **Notifica** (email e Telegram, come per i contatti) solo quando qualcuno chiede il referto via email con consenso al ricontatto, oppure clicca "Sistemiamolo" e invia il modulo. Non a ogni analisi.
 - Il modulo contatti, quando arriva da un'analisi, mostra nell'admin il link all'analisi collegata.
 
 ## Obiettivi, non-obiettivi, anti-obiettivi
@@ -80,23 +84,35 @@ Questo è il primo di due progetti. Il secondo, gli effetti grafici "wow" sul re
   - l'email si salva solo con consenso esplicito;
   - l'IP non si salva in chiaro; per i limiti basta quello che fa già `rateLimit`;
   - l'informativa `/privacy` va aggiornata: nuova finalità "invio del referto", dati trattati (indirizzo del sito analizzato ed email), conservazione, e Google come fornitore dell'analisi PSI (all'API arriva solo l'URL analizzato).
-  - **Conservazione** (mia proposta, da confermare): analisi senza email cancellate dopo 90 giorni; analisi con email conservate 24 mesi, come i contatti, salvo diversa regola già in uso per i contatti; il link del referto smette di funzionare quando l'analisi è cancellata.
+  - **Base giuridica** (decisa): l'invio del referto si basa sulla richiesta del visitatore (consenso all'invio); il ricontatto commerciale su un consenso separato e facoltativo. L'informativa va aggiornata con entrambe le finalità.
+  - **Conservazione** (decisa). Oggi non esiste una regola da copiare: `/privacy` §4 dice che i messaggi restano "finché servono" e nessun processo cancella i contatti. Regole nuove:
+    - analisi senza email: 90 giorni;
+    - analisi con email ma senza consenso al ricontatto: 90 giorni;
+    - analisi con consenso al ricontatto: 24 mesi.
+
+    La cancellazione la fa il sito da solo una volta al giorno, con lo stesso meccanismo periodico di `src/lib/promemoria.ts`. Un contatto del modulo collegato a un'analisi cancellata **resta**; il link mostra "referto scaduto". Una volta cancellata l'analisi, anche `/analisi/<id>` risponde "referto scaduto".
 - **i18n:** `public/js/i18n.js` traduce i nodi di testo leggendoli una volta all'avvio. Il referto generato lato client va quindi prodotto già nella lingua attiva, oppure ritradotto al cambio lingua. Le stringhe del referto vanno nel dizionario EN.
 - **CI:** i controlli in `.github/workflows/ci.yml` vanno estesi. Minimo: la pagina `/analisi` risponde e contiene il form; la funzione di validazione degli URL rifiuta i casi SSRF (test eseguibile con node, senza rete).
 
 ## Decisioni già prese con Samuele
 
 - Approccio A (PSI + lettura pagina).
+- Email: due consensi separati (invio del referto obbligatorio, ricontatto facoltativo); l'email contiene solo link e riassunto.
+- Conservazione: 90 giorni senza consenso al ricontatto, 24 mesi con; pulizia automatica giornaliera; i contatti collegati restano con "referto scaduto".
+- Semaforo privacy:
+  - 🔴 solo con prove chiare: Meta Pixel caricato all'apertura; invii a Google Analytics senza i parametri di Consent Mode (`gcs`/`gcd`); tracciatori attivi senza alcun banner rilevato.
+  - 🟡 "da verificare" per ogni altro caso di tracciatore caricato prima del consenso, incluso GA/GTM con Consent Mode v2.
+  - 🟢 nessun tracciatore noto all'apertura, più banner e link alla privacy presenti.
 - Referto completo subito sulla pagina, gratis.
 - Email con il riassunto e il link alla pagina permanente; nessun PDF generato.
 - Pubblico principale: attività locali con sito vecchio. Nessun prezzo nel referto.
 
-## Proposte mie, da confermare con la lettura di questo documento
+## Scelte mie (correggibili)
 
 - Pagina `/analisi` più il blocco in homepage dentro Servizi, più la voce di menu.
-- Notifica solo su richiesta email o contatto, non su ogni analisi.
-- Soglie dei semafori, ad esempio velocità: 🟢 punteggio PSI ≥ 90, 🟡 50–89, 🔴 < 50 (le fasce di Google).
-- Conservazione: 90 giorni senza email, 24 mesi con email.
+- Notifica solo su richiesta email con ricontatto, o sul modulo contatti inviato. Non su ogni analisi.
+- Soglie della velocità: 🟢 punteggio PSI ≥ 90, 🟡 50–89, 🔴 < 50 (le fasce di Google).
+- Anti-spam: per i messaggi del modulo contatti che arrivano da un'analisi (id di analisi valido nel campo nascosto), l'URL del sito analizzato non conta fra i link sospetti di `src/lib/spam.ts` (oggi vale 1 punto, la soglia è 3). Gli altri link continuano a contare.
 
 ## Lasciato al costruttore
 
