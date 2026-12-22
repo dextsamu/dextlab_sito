@@ -162,9 +162,9 @@ export const TESTI: Record<string, { frase: string; rischio?: string }> = {
   },
   'privacy-ga-consent-mode': {
     frase:
-      'Google Analytics si collega all’apertura della pagina e comunica a Google lo stato del consenso: è da verificare cosa invia prima della scelta del visitatore.',
+      'Google Analytics si collega appena si apre la pagina, con i parametri che Google prevede per il consenso: è da verificare se il consenso viene gestito davvero e cosa parte prima della scelta del visitatore.',
     rischio:
-      'Se questa modalità è impostata male, i dati possono partire prima del consenso che le linee guida del Garante chiedono.',
+      'Le linee guida del Garante chiedono il consenso prima: se non è gestito, i dati della visita possono partire lo stesso.',
   },
   'privacy-tracciatori-nel-codice': {
     frase:

@@ -87,6 +87,7 @@ export function trovaTraccianti(richieste: string[], html: string) {
   let googleFonts = false;
   let gaHitSenzaConsenso = false;
   let gaConsentMode = false;
+  let gaConsensoGestito = false;
 
   const segna = (host: string, percorso: string) => {
     const nome = riconosci(host, percorso);
@@ -102,18 +103,26 @@ export function trovaTraccianti(richieste: string[], html: string) {
     const nome = segna(url.hostname, url.pathname);
     if (nome !== GOOGLE_ANALYTICS || !/\/collect\/?$/.test(url.pathname)) continue;
     const gcs = url.searchParams.has('gcs');
-    const gcd = url.searchParams.get('gcd');
-    // `gcd` Google lo aggiunge sempre; le lettere diverse da «l» dicono che il
-    // sito ha impostato davvero la modalità di consenso.
-    if (gcs || /[a-km-z]/i.test(gcd ?? '')) gaConsentMode = true;
+    // `gcs` parte solo se il sito usa la modalità di consenso; `gcd` può dire
+    // anche che non è impostata, quindi da solo non prova che il consenso si gestisca.
+    if (gcs) gaConsensoGestito = true;
+    if (gcs || url.searchParams.has('gcd')) gaConsentMode = true;
     // Senza `tid` i parametri viaggiano nel corpo, che qui non si vede.
-    else if (gcd === null && url.searchParams.has('tid')) gaHitSenzaConsenso = true;
+    else if (url.searchParams.has('tid')) gaHitSenzaConsenso = true;
   }
 
   const metaPixel = nomi.delete(META_PIXEL);
   // Il Pixel carica da sé altri file di Facebook: non è un secondo servizio.
   if (metaPixel) nomi.delete(FACEBOOK);
-  return { metaPixel, gaHitSenzaConsenso, gaConsentMode, altri: [...nomi], googleFonts, soloHtml };
+  return {
+    metaPixel,
+    gaHitSenzaConsenso,
+    gaConsentMode,
+    gaConsensoGestito,
+    altri: [...nomi],
+    googleFonts,
+    soloHtml,
+  };
 }
 
 /**

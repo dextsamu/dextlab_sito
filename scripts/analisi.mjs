@@ -873,16 +873,24 @@ await sezione('REGOLE', async () => {
   await caso('privacy: gli invii a Google Analytics', () => {
     const invio = (url) => {
       const t = trovaTraccianti([url], '');
-      return [t.gaHitSenzaConsenso, t.gaConsentMode];
+      return [t.gaHitSenzaConsenso, t.gaConsentMode, t.gaConsensoGestito];
     };
-    assert.deepEqual(invio(HIT), [true, false]);
-    assert.deepEqual(invio(`${HIT}&gcs=G111`), [false, true]);
-    // Google aggiunge `gcd` a ogni invio: con sole «l» il consenso non è gestito.
-    assert.deepEqual(invio(`${HIT}&gcd=13l3l3l3l1`), [false, false]);
-    assert.deepEqual(invio(`${HIT}&gcd=13p3p3p3p5`), [false, true]);
+    assert.deepEqual(invio(HIT), [true, false, false]);
+    assert.deepEqual(invio(`${HIT}&gcs=G111`), [false, true, true]);
+    // Basta che `gcd` ci sia, qualunque valore abbia: non è un invio senza parametri.
+    for (const gcd of ['13l3l3l3l1', '13p3p3p3p5', '']) {
+      assert.deepEqual(invio(`${HIT}&gcd=${gcd}`), [false, true, false], gcd);
+    }
     // I parametri sono nel corpo, che qui non si vede: non è una prova.
-    assert.deepEqual(invio('https://www.google-analytics.com/collect'), [false, false]);
-    assert.deepEqual(invio('https://prova.example/g/collect?tid=G-X'), [false, false]);
+    assert.deepEqual(invio('https://www.google-analytics.com/collect'), [false, false, false]);
+    assert.deepEqual(invio('https://prova.example/g/collect?tid=G-X'), [false, false, false]);
+  });
+  await caso('privacy: con il solo gcd è giallo, ma senza banner resta rosso', () => {
+    const hit = `${HIT}&gcd=13l3l3l3l1`;
+    attesa(privacy([hit], BANNER + LINK), 'giallo', 'privacy-ga-consent-mode');
+    attesa(privacy([hit], LINK), 'rosso', 'privacy-tracciatori-senza-banner');
+    attesa(privacy([hit], ''), 'nd', 'privacy-non-letta');
+    attesa(privacy([`${hit}&gcs=G100`], LINK), 'giallo', 'privacy-ga-consent-mode');
   });
   await caso('privacy: il Meta Pixel è solo fbevents.js o /tr', () => {
     const t = (url) => trovaTraccianti([url], '');

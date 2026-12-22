@@ -210,7 +210,7 @@ export function valutaPrivacy(psi: DatiPsi | null, html: string, troncata = fals
       nomi.length > 0 &&
       !t.soloHtml &&
       // Chi manda a Google lo stato del consenso lo gestisce da qualche parte.
-      !t.gaConsentMode &&
+      !t.gaConsensoGestito &&
       !troncata &&
       !bannerPresente(html, richieste) &&
       !disegnataDalBrowser(html)
@@ -220,7 +220,7 @@ export function valutaPrivacy(psi: DatiPsi | null, html: string, troncata = fals
     if (nomi.length > 0 && rossi.length === 0) {
       if (t.gaConsentMode) gialli.push('privacy-ga-consent-mode');
       if (t.soloHtml) gialli.push('privacy-tracciatori-nel-codice');
-      // La modalità di consenso di Google non dice niente degli altri servizi.
+      // I parametri di consenso di Google non dicono niente degli altri servizi.
       else if (!t.gaConsentMode || nomi.some((nome) => !nome.startsWith('Google'))) {
         gialli.push('privacy-tracciatori-da-verificare');
       }
