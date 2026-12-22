@@ -85,7 +85,16 @@ const senzaQuadre = (host: string) => host.replace(/^\[(.*)\]$/, '$1');
 
 const senzaWww = (host: string) => host.replace(/^www\./, '');
 
+/** Senza regex: `/\.+$/` diventa quadratica su una lunga fila di punti non finali. */
+function senzaPuntiFinali(host: string) {
+  let fine = host.length;
+  while (host[fine - 1] === '.') fine--;
+  return host.slice(0, fine);
+}
+
 export function normalizzaUrl(input: string): UrlValido {
+  // Prima di tutto il resto: il testo arriva da fuori, e il lavoro va limitato.
+  if (input.length > 2048) return { ok: false, motivo: 'formato' };
   const testo = input.trim();
   if (testo === '') return { ok: false, motivo: 'vuoto' };
 
@@ -104,7 +113,7 @@ export function normalizzaUrl(input: string): UrlValido {
 
   // «localhost.» e «localhost» sono la stessa macchina: il punto finale va tolto
   // prima di qualsiasi confronto.
-  url.hostname = url.hostname.replace(/\.+$/, '');
+  url.hostname = senzaPuntiFinali(url.hostname);
   url.hash = '';
 
   const nome = senzaQuadre(url.hostname);
@@ -123,7 +132,14 @@ export function normalizzaUrl(input: string): UrlValido {
   const host = senzaWww(url.hostname);
   const chiave = new URL(url);
   chiave.hostname = host;
-  return { ok: true, url, host, chiave: chiave.href.replace(/\/$/, '') };
+  // Con una query la barra in fondo è un suo valore: toglierla farebbe riusare
+  // il referto di un'altra pagina.
+  return {
+    ok: true,
+    url,
+    host,
+    chiave: url.search ? chiave.href : chiave.href.replace(/\/$/, ''),
+  };
 }
 
 const risolviSistema = async (host: string) =>

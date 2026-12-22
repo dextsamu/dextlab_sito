@@ -58,6 +58,24 @@ await sezione('URL', async () => {
     const r = valido('https://sito.it/menu/?lingua=it#orari');
     assert.equal(r.url.href, 'https://sito.it/menu/?lingua=it');
   });
+  await caso('la barra in fondo a una query resta nella chiave', () => {
+    assert.equal(valido('https://sito.it/?q=a/').chiave, 'https://sito.it/?q=a/');
+    assert.equal(valido('https://sito.it/?q=a').chiave, 'https://sito.it/?q=a');
+  });
+  await caso('un input enorme si rifiuta subito', () => {
+    const inizio = performance.now();
+    const lungo = 'a' + '.'.repeat(80000) + 'b.it';
+    assert.deepEqual(normalizzaUrl(lungo), { ok: false, motivo: 'formato' });
+    assert.ok(performance.now() - inizio < 500, 'troppo lento');
+  });
+  await caso('2048 caratteri passano, 2049 no', () => {
+    const base = 'https://sito.it/';
+    valido(base + 'a'.repeat(2048 - base.length));
+    assert.deepEqual(normalizzaUrl(base + 'a'.repeat(2049 - base.length)), {
+      ok: false,
+      motivo: 'formato',
+    });
+  });
   await caso('il punto finale del dominio si toglie', () => {
     assert.equal(valido('https://sito.it./').chiave, 'https://sito.it');
   });
