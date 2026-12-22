@@ -19,6 +19,8 @@ import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
+import { idValido, nuovoId } from '../src/lib/analisi/archivio.ts';
+import { eseguiAnalisi } from '../src/lib/analisi/esegui.ts';
 import { chiamaPsi, estraiPsi } from '../src/lib/analisi/psi.ts';
 import { scaricaPagina, urlRipiego } from '../src/lib/analisi/scarica.ts';
 import { PAROLA_SEMAFORO, TESTI, TITOLI_AREA } from '../src/lib/analisi/testi.ts';
@@ -1275,7 +1277,10 @@ await sezione('PSI', async () => {
       ['HTTPS://a.example/']
     );
     assert.equal(richieste(Array(3000).fill('https://a.example/')).length, 2000);
-    assert.equal(richieste([`https://a.example/${'x'.repeat(5000)}`])[0].length, 2048);
+    assert.equal(richieste([`https://a.example/${'x'.repeat(9000)}`])[0].length, 8192);
+    // I parametri di consenso stanno in fondo a indirizzi lunghi: non vanno tagliati.
+    const hit = `https://a.example/g/collect?dl=${'x'.repeat(4000)}&gcs=G100`;
+    assert.equal(richieste([hit])[0], hit);
   });
   await caso('ciò che esce da estraiPsi è ciò che le regole leggono', () => {
     const psi = estraiPsi(fixture);
@@ -1387,6 +1392,137 @@ await sezione('PSI', async () => {
 
   server.closeAllConnections();
   server.close();
+});
+
+await sezione('Archivio', async () => {
+  await caso("l'id è di 22 caratteri, valido e ogni volta diverso", () => {
+    assert.equal(nuovoId().length, 22);
+    assert.equal(idValido(nuovoId()), true);
+    assert.notEqual(nuovoId(), nuovoId());
+  });
+  await caso('un id di forma sbagliata non è valido', () => {
+    const buono = 'A'.repeat(22);
+    for (const id of ['abc', '', `${buono}A`, buono.slice(1), `${buono.slice(1)}=`, `${buono}\n`]) {
+      assert.equal(idValido(id), false, JSON.stringify(id));
+    }
+  });
+});
+
+await sezione('Esecuzione', async () => {
+  const pagina = {
+    urlFinale: 'https://www.sito.example/it/',
+    stato: 200,
+    https: true,
+    certificatoValido: true,
+    httpVersoHttps: true,
+    intestazioni: {},
+    html: '<html><head><title>Sito</title></head><body><p>ciao</p></body></html>',
+    troncata: false,
+  };
+  const dati = { punteggio: 0.95, lcpMs: 1200, audit: {}, richieste: [] };
+  const chiesto = new URL('http://www.sito.example/');
+
+  /** `eseguiAnalisi` senza rete: registra in che ordine chiama e con che cosa. */
+  async function esegui({ usaPsi = true, chiave = 'k', psi = dati, scarica } = {}) {
+    const passi = [];
+    const esito = await eseguiAnalisi(
+      chiesto,
+      { usaPsi },
+      {
+        chiave: () => chiave,
+        scarica:
+          scarica ??
+          (async (url) => {
+            passi.push(['scarica', url.href]);
+            return pagina;
+          }),
+        psi: async (url, k, timeout) => {
+          passi.push(['psi', url, k, timeout]);
+          return psi;
+        },
+      }
+    );
+    return { ...esito, passi };
+  }
+
+  await caso("prima la pagina, poi PSI sull'indirizzo che ha risposto davvero", async () => {
+    const { referto, psiUsato, passi } = await esegui();
+    assert.deepEqual(
+      passi.map((p) => p.slice(0, 3)),
+      [
+        ['scarica', chiesto.href],
+        ['psi', pagina.urlFinale, 'k'],
+      ]
+    );
+    assert.equal(passi[1][3], 45000);
+    assert.equal(psiUsato, true);
+    assert.equal(referto.psi, true);
+    assert.equal(referto.url, pagina.urlFinale);
+    assert.equal(referto.host, 'sito.example');
+    assert.equal(new Date(referto.creatoIl).toISOString(), referto.creatoIl);
+    assert.deepEqual(
+      referto.voci.map((v) => v.area),
+      ['velocita', 'telefono', 'google', 'sicurezza', 'privacy']
+    );
+  });
+  await caso('il tempo di PSI si accorcia se la pagina è stata lenta', async () => {
+    const vero = Date.now;
+    let ora = vero();
+    Date.now = () => ora;
+    try {
+      const passi = [];
+      await eseguiAnalisi(
+        chiesto,
+        { usaPsi: true },
+        {
+          chiave: () => 'k',
+          scarica: async () => ((ora += 12_000), pagina),
+          psi: async (...argomenti) => (passi.push(argomenti[2]), null),
+        }
+      );
+      assert.deepEqual(passi, [38_000]);
+    } finally {
+      Date.now = vero;
+    }
+  });
+  await caso('PSI senza risposta: chiamata contata, referto senza velocità', async () => {
+    const { referto, psiUsato } = await esegui({ psi: null });
+    assert.equal(psiUsato, true);
+    assert.equal(referto.psi, false);
+    assert.equal(referto.voci[0].semaforo, 'nd');
+  });
+  await caso('senza permesso o senza chiave PSI non si chiama', async () => {
+    for (const opz of [{ usaPsi: false }, { chiave: '' }]) {
+      const { referto, psiUsato, passi } = await esegui(opz);
+      assert.equal(passi.length, 1);
+      assert.equal(psiUsato, false);
+      assert.equal(referto.psi, false);
+    }
+  });
+  await caso("se la pagina non si legge l'errore esce e PSI non parte", async () => {
+    let chiamato = false;
+    await assert.rejects(
+      eseguiAnalisi(
+        chiesto,
+        { usaPsi: true },
+        {
+          chiave: () => 'k',
+          scarica: async () => {
+            throw new ErroreAnalisi('timeout');
+          },
+          psi: async () => ((chiamato = true), null),
+        }
+      ),
+      { codice: 'timeout' }
+    );
+    assert.equal(chiamato, false);
+  });
+  await caso('una pagina di errore non si giudica', async () => {
+    const { referto } = await esegui({ scarica: async () => ({ ...pagina, stato: 500 }) });
+    const semafori = Object.fromEntries(referto.voci.map((v) => [v.area, v.semaforo]));
+    assert.equal(semafori.google, 'nd');
+    assert.equal(semafori.privacy, 'nd');
+  });
 });
 
 console.log(`\n[analisi] ${casi} casi, ${errori === 0 ? 'tutti come atteso' : 'CON ERRORI'}.`);

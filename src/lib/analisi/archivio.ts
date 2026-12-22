@@ -1,0 +1,139 @@
+/**
+ * I referti salvati nel database, con l'email e i consensi di chi li ha chiesti.
+ *
+ * Qui gli errori del database escono al chiamante, salvo dove è scritto: un id
+ * inventato per un salvataggio fallito, un «referto scaduto» per un database fermo
+ * o uno zero per una quota da rispettare sarebbero tutte risposte false. Nel log
+ * non finiscono né email né indirizzi analizzati.
+ */
+import { randomBytes } from 'node:crypto';
+import { getPool, query, tryQuery } from '../db.ts';
+import type { Referto } from './tipi.ts';
+
+/** 16 byte casuali: l'id è l'unica cosa che protegge un referto, non si indovina. */
+export const nuovoId = (): string => randomBytes(16).toString('base64url');
+
+export const idValido = (id: string): boolean => /^[A-Za-z0-9_-]{22}$/.test(id);
+
+/**
+ * L'analisi delle ultime 24 ore per lo stesso indirizzo, da riusare. È solo un
+ * risparmio: se la ricerca fallisce si rifà l'analisi.
+ */
+export async function cercaRecente(chiave: string): Promise<string | null> {
+  const righe = await tryQuery<{ id: string }>(
+    `SELECT id FROM site_analyses
+      WHERE chiave = $1 AND created_at > now() - interval '24 hours'
+      ORDER BY created_at DESC LIMIT 1`,
+    [chiave]
+  );
+  return righe[0]?.id ?? null;
+}
+
+export async function salvaReferto(chiave: string, r: Referto, psiUsato: boolean): Promise<string> {
+  const id = nuovoId();
+  await query(
+    `INSERT INTO site_analyses (id, chiave, host, referto, psi_usato)
+     VALUES ($1, $2, $3, $4, $5)`,
+    [id, chiave, r.host, JSON.stringify(r), psiUsato]
+  );
+  return id;
+}
+
+export async function leggiAnalisi(id: string): Promise<{
+  referto: Referto;
+  email: string | null;
+  ricontatto: boolean;
+  inviatoIl: string | null;
+} | null> {
+  if (!idValido(id)) return null;
+  const [riga] = await query<{
+    referto: Referto;
+    email: string | null;
+    consenso_ricontatto_at: Date | null;
+    inviato_at: Date | null;
+  }>(
+    `SELECT referto, email, consenso_ricontatto_at, inviato_at
+       FROM site_analyses WHERE id = $1`,
+    [id]
+  );
+  if (!riga) return null;
+  return {
+    referto: riga.referto,
+    email: riga.email,
+    ricontatto: riga.consenso_ricontatto_at !== null,
+    inviatoIl: riga.inviato_at?.toISOString() ?? null,
+  };
+}
+
+/** Il giorno è quello italiano, non quello del server: il tetto si azzera a mezzanotte qui. */
+export async function chiamatePsiOggi(): Promise<number> {
+  const [riga] = await query<{ n: number }>(
+    `SELECT count(*)::int AS n FROM site_analyses
+      WHERE psi_usato
+        AND created_at >= date_trunc('day', now() AT TIME ZONE 'Europe/Rome')
+                          AT TIME ZONE 'Europe/Rome'`
+  );
+  return riga!.n;
+}
+
+/**
+ * Lega l'email e i consensi a un referto. Restituisce l'id della riga che ora
+ * tiene l'email, o `null` se il referto non esiste.
+ *
+ * Per 24 ore visitatori diversi ricevono lo stesso referto, quindi l'email di un
+ * altro non si sovrascrive mai: chi arriva dopo ottiene una copia con un id suo.
+ * La condizione sta nella WHERE dell'UPDATE, così due richieste insieme non
+ * passano entrambe: la seconda aspetta la prima e poi non trova più la riga libera.
+ *
+ * Il consenso al ricontatto si aggiunge e non si toglie, e di ogni consenso resta
+ * la prima data.
+ */
+export async function registraEmail(
+  id: string,
+  email: string,
+  ricontatto: boolean
+): Promise<string | null> {
+  if (!idValido(id)) return null;
+  const aggiornate = await query<{ id: string }>(
+    `UPDATE site_analyses
+        SET email = $2::text,
+            consenso_invio_at = coalesce(consenso_invio_at, now()),
+            consenso_ricontatto_at =
+              coalesce(consenso_ricontatto_at, CASE WHEN $3::boolean THEN now() END)
+      WHERE id = $1 AND (email IS NULL OR lower(email) = lower($2::text))
+      RETURNING id`,
+    [id, email, ricontatto]
+  );
+  if (aggiornate.length > 0) return id;
+
+  // La copia tiene la data dell'originale (riuso e scadenza restano quelli) e non
+  // conta una seconda chiamata a PSI.
+  const copie = await query<{ id: string }>(
+    `INSERT INTO site_analyses
+       (id, chiave, host, referto, psi_usato, email,
+        consenso_invio_at, consenso_ricontatto_at, created_at)
+     SELECT $2, chiave, host, referto, false, $3,
+            now(), CASE WHEN $4::boolean THEN now() END, created_at
+       FROM site_analyses WHERE id = $1
+     RETURNING id`,
+    [id, nuovoId(), email, ricontatto]
+  );
+  return copie[0]?.id ?? null;
+}
+
+export async function segnaInviato(id: string): Promise<void> {
+  if (!idValido(id)) return;
+  await query('UPDATE site_analyses SET inviato_at = now() WHERE id = $1', [id]);
+}
+
+/** I termini di conservazione dichiarati nell'informativa. */
+export async function pulisciScadute(): Promise<number> {
+  const { rowCount } = await getPool().query(
+    `DELETE FROM site_analyses
+      WHERE (consenso_ricontatto_at IS NULL AND created_at < now() - interval '90 days')
+         OR (consenso_ricontatto_at IS NOT NULL AND created_at < now() - interval '24 months')`
+  );
+  const cancellate = rowCount ?? 0;
+  if (cancellate > 0) console.log(`[analisi] referti scaduti cancellati: ${cancellate}`);
+  return cancellate;
+}

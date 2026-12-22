@@ -269,6 +269,12 @@ jobs:
             exit 1
           }
 
+      # La conservazione promessa nell'informativa e la regola che l'email di un
+      # visitatore non viene sovrascritta da un altro: si chiamano le funzioni
+      # vere, non una copia delle query.
+      - name: La tabella delle analisi c'è e la pulizia rispetta i termini
+        run: node --experimental-strip-types scripts/analisi-archivio.mjs --database-di-prova
+
       - name: Creazione admin
         run: echo 'password-ci-molto-lunga' | npm run --silent create-admin -- --user ci_admin
 

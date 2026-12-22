@@ -16,6 +16,7 @@ import { previewToken } from './lib/preview.ts';
 import { safeEqual } from './lib/crypto.ts';
 import { isCrossSiteWrite, crossSiteResponse } from './lib/origin.ts';
 import { avviaPromemoria } from './lib/promemoria.ts';
+import { avviaPuliziaAnalisi } from './lib/analisi/pulizia.ts';
 
 /*
   Il timer dei promemoria parte con il processo, non con la prima richiesta: questo
@@ -24,6 +25,8 @@ import { avviaPromemoria } from './lib/promemoria.ts';
   a caldo in sviluppo non fa partire un secondo timer.
 */
 avviaPromemoria();
+// Anche la pulizia dei referti scaduti, con lo stesso schema.
+avviaPuliziaAnalisi();
 
 /** Percorsi che non sono pagine visitabili: nessuna impostazione, nessun tracciamento. */
 function isVisitablePage(pathname: string): boolean {

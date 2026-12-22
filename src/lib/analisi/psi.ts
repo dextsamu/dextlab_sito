@@ -12,7 +12,7 @@ const ENDPOINT = 'https://www.googleapis.com/pagespeedonline/v5/runPagespeed';
 const CATEGORIE = ['performance', 'accessibility', 'seo', 'best-practices'];
 /** Il referto finisce nel database: un sito che fa richieste senza fine non lo gonfia. */
 const MAX_RICHIESTE = 2000;
-const MAX_INDIRIZZO = 2048;
+const MAX_INDIRIZZO = 8192;
 /** Con questi Lighthouse non dà un verdetto, qualunque cosa ci sia nel punteggio. */
 const SENZA_VERDETTO = new Set(['notApplicable', 'manual', 'informative', 'error']);
 
