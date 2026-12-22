@@ -72,6 +72,11 @@ export function backupKey(): string {
   return str('BACKUP_KEY');
 }
 
+/** Chiave di PageSpeed Insights. Vuota = il referto non misura la velocità. */
+export function pagespeedKey(): string {
+  return str('PAGESPEED_API_KEY');
+}
+
 /** URL canonico del sito: alimenta canonical, Open Graph e sitemap. */
 export function siteUrl(): string {
   return str('SITE_URL', 'https://dextlab.it').replace(/\/+$/, '');

@@ -108,6 +108,23 @@ Opzionali:
 - `RUN_MIGRATIONS` — se `false`, l'entrypoint del container non applica le
   migrazioni all'avvio.
 
+## Chiave PageSpeed Insights
+
+L'analisi gratuita del sito misura la velocità con PageSpeed Insights di Google.
+La chiave è gratuita:
+
+1. [console.cloud.google.com](https://console.cloud.google.com) → crea un
+   progetto, o scegline uno.
+2. **API e servizi → Libreria** → cerca "PageSpeed Insights API" → **Abilita**.
+3. **API e servizi → Credenziali → Crea credenziali → Chiave API**.
+4. Apri la chiave e in **Restrizioni API** scegli **solo** PageSpeed Insights
+   API: se dovesse uscire, non apre nient'altro.
+5. Sul VPS aggiungi `PAGESPEED_API_KEY=...` al file `.env` in `deploy-docker/`
+   e riavvia con `docker compose up -d`. In locale va nel `.env` della radice.
+
+Senza chiave il sito funziona lo stesso: nel referto la velocità risulta non
+disponibile e le altre aree si basano sulla sola lettura della pagina.
+
 ## Pannello admin
 
 `/admin` → accesso con le credenziali create da `create-admin`.

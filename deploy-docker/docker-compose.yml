@@ -31,6 +31,8 @@ services:
       SITE_URL: ${SITE_URL}
       # Opzionale: abilita /api/backup per un cron esterno. Vuota = disabilitato.
       BACKUP_KEY: ${BACKUP_KEY:-}
+      # Opzionale: velocità nell'analisi dei siti. Vuota = «non disponibile».
+      PAGESPEED_API_KEY: ${PAGESPEED_API_KEY:-}
       MAIL_TO: ${MAIL_TO:-info@dextlab.it}
       MAIL_FROM: ${MAIL_FROM:-info@dextlab.it}
       MAIL_FROM_NAME: ${MAIL_FROM_NAME:-Dext Lab}

@@ -19,6 +19,7 @@ import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
+import { chiamaPsi, estraiPsi } from '../src/lib/analisi/psi.ts';
 import { scaricaPagina, urlRipiego } from '../src/lib/analisi/scarica.ts';
 import { PAROLA_SEMAFORO, TESTI, TITOLI_AREA } from '../src/lib/analisi/testi.ts';
 import { bannerPresente, linkPrivacy, trovaTraccianti } from '../src/lib/analisi/traccianti.ts';
@@ -1197,6 +1198,195 @@ await sezione('REGOLE', async () => {
       }
     }
   });
+});
+
+await sezione('PSI', async () => {
+  const fixture = JSON.parse(
+    readFileSync(new URL('fixtures/analisi/psi-lighthouse.json', import.meta.url), 'utf8')
+  );
+  const con = (audits, altro = {}) => ({
+    categories: { performance: { score: 0.5 } },
+    audits,
+    ...altro,
+  });
+
+  await caso('estrae punteggio, LCP, richieste e audit', () => {
+    const dati = estraiPsi(fixture);
+    assert.equal(dati.punteggio, fixture.categories.performance.score);
+    assert.equal(dati.lcpMs, fixture.audits['largest-contentful-paint'].numericValue);
+    assert.deepEqual(
+      dati.richieste,
+      fixture.audits['network-requests'].details.items.map((i) => i.url)
+    );
+    assert.equal(dati.audit.viewport, 1);
+    assert.equal(dati.audit['meta-description'], 0);
+    assert.equal(dati.audit['target-size'], 0);
+  });
+  await caso('un audit assente resta assente, uno senza verdetto resta null', () => {
+    assert.equal('tap-targets' in estraiPsi(fixture).audit, false);
+    assert.equal(estraiPsi(fixture).audit['font-size'], null);
+    const { audit } = estraiPsi(
+      con({
+        a: { score: 0, scoreDisplayMode: 'notApplicable' },
+        b: { score: 1, scoreDisplayMode: 'manual' },
+        c: { score: 0, scoreDisplayMode: 'informative' },
+        d: { score: 0, scoreDisplayMode: 'error' },
+        e: { score: '0' },
+        f: null,
+      })
+    );
+    assert.deepEqual(audit, { a: null, b: null, c: null, d: null, e: null, f: null });
+  });
+  await caso('senza un punteggio di velocità valido è null', () => {
+    for (const risposta of [
+      {},
+      null,
+      undefined,
+      'testo',
+      [],
+      { categories: { performance: { score: null } }, audits: {} },
+      { categories: { performance: { score: '0.9' } }, audits: {} },
+      { categories: { performance: { score: 90 } }, audits: {} },
+      con({}, { runtimeError: { code: 'NO_FCP' } }),
+    ]) {
+      assert.equal(estraiPsi(risposta), null, JSON.stringify(risposta));
+    }
+    assert.notEqual(estraiPsi(con({}, { runtimeError: { code: 'NO_ERROR' } })), null);
+  });
+  await caso('forme inattese non rompono niente', () => {
+    for (const audits of [
+      undefined,
+      null,
+      'x',
+      { 'largest-contentful-paint': { numericValue: 'x' }, 'network-requests': null },
+      { 'network-requests': { details: { items: 'x' } } },
+    ]) {
+      const dati = estraiPsi(con(audits));
+      assert.equal(dati.lcpMs, null);
+      assert.deepEqual(dati.richieste, []);
+    }
+  });
+  await caso('richieste: solo http e https, con un tetto', () => {
+    const richieste = (urls) =>
+      estraiPsi(con({ 'network-requests': { details: { items: urls.map((url) => ({ url })) } } }))
+        .richieste;
+    assert.deepEqual(
+      richieste(['data:image/png;base64,AAAA', 'blob:https://a.example/1', 7, null, 'HTTPS://a.example/']),
+      ['HTTPS://a.example/']
+    );
+    assert.equal(richieste(Array(3000).fill('https://a.example/')).length, 2000);
+    assert.equal(richieste([`https://a.example/${'x'.repeat(5000)}`])[0].length, 2048);
+  });
+  await caso('ciò che esce da estraiPsi è ciò che le regole leggono', () => {
+    const psi = estraiPsi(fixture);
+    const html =
+      '<title>Trattoria</title><meta name="viewport" content="width=device-width">' +
+      '<a href="/privacy">Privacy</a>';
+    const pagina = { stato: 200, https: true, html, intestazioni: {} };
+    assert.deepEqual(
+      [
+        valutaVelocita(psi),
+        valutaTelefono(psi, html),
+        valutaGoogle(psi, pagina),
+        valutaSicurezza(pagina),
+        valutaPrivacy(psi, html),
+      ].map((v) => [v.semaforo, ...v.codici]),
+      [
+        ['giallo', 'velocita-media'],
+        ['giallo', 'telefono-pulsanti-vicini'],
+        ['giallo', 'google-senza-descrizione'],
+        ['giallo', 'sicurezza-senza-hsts'],
+        ['giallo', 'privacy-ga-consent-mode'],
+      ]
+    );
+  });
+
+  // Il finto Google è un server locale: così scadenza e corpo si provano con il
+  // `fetch` vero, senza uscire in rete.
+  let rispondi;
+  const server = http.createServer((req, res) => rispondi(req, res));
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const chiamati = [];
+  const finto = (indirizzo, opzioni) => {
+    chiamati.push(new URL(indirizzo));
+    return fetch(`http://127.0.0.1:${server.address().port}/`, opzioni);
+  };
+  const CHIAVE = 'chiave-segreta-di-prova';
+  const SITO = 'https://trattoria-prova.example/menu?tavolo=7';
+
+  /** La chiamata e ciò che ha scritto nel log. */
+  async function chiama(timeoutMs = 5000, chiave = CHIAVE, scarica = finto) {
+    const log = [];
+    const vero = console.warn;
+    console.warn = (...parti) => log.push(parti.join(' '));
+    try {
+      return { dati: await chiamaPsi(SITO, chiave, timeoutMs, scarica), log };
+    } finally {
+      console.warn = vero;
+    }
+  }
+  /** `null`, una sola riga di log con il motivo, e niente chiave né indirizzo. */
+  async function fallisce(motivo, ...argomenti) {
+    const { dati, log } = await chiama(...argomenti);
+    assert.equal(dati, null);
+    assert.deepEqual(log, [`[psi] analisi non riuscita: ${motivo}`]);
+  }
+
+  await caso('chiede a Google la pagina da telefono con le quattro categorie', async () => {
+    rispondi = (_, res) => res.end(JSON.stringify({ lighthouseResult: fixture }));
+    chiamati.length = 0;
+    const { dati, log } = await chiama();
+    assert.deepEqual(dati, estraiPsi(fixture));
+    assert.deepEqual(log, []);
+    const [u] = chiamati;
+    assert.equal(
+      u.origin + u.pathname,
+      'https://www.googleapis.com/pagespeedonline/v5/runPagespeed'
+    );
+    assert.equal(u.searchParams.get('url'), SITO);
+    assert.equal(u.searchParams.get('strategy'), 'mobile');
+    assert.equal(u.searchParams.get('key'), CHIAVE);
+    assert.deepEqual(u.searchParams.getAll('category'), [
+      'performance',
+      'accessibility',
+      'seo',
+      'best-practices',
+    ]);
+  });
+  await caso('senza chiave non chiama nessuno', async () => {
+    chiamati.length = 0;
+    assert.deepEqual(await chiama(5000, ''), { dati: null, log: [] });
+    assert.equal(chiamati.length, 0);
+  });
+  await caso('quota esaurita o errore di Google: null', async () => {
+    for (const stato of [429, 500]) {
+      rispondi = (_, res) => res.writeHead(stato).end(`chiave ${CHIAVE}`);
+      await fallisce(`http ${stato}`);
+    }
+  });
+  await caso('risposta che non è il referto: null', async () => {
+    for (const corpo of ['<html>', 'null', '{}']) {
+      rispondi = (_, res) => res.end(corpo);
+      await fallisce('risposta non valida');
+    }
+  });
+  await caso('la scadenza vale anche mentre arriva il corpo', async () => {
+    for (const parziale of [false, true]) {
+      rispondi = (_, res) => parziale && res.writeHead(200).write('{"lighthouse');
+      const inizio = performance.now();
+      await fallisce('timeout', 200);
+      assert.ok(performance.now() - inizio < 3000);
+      server.closeAllConnections();
+    }
+  });
+  await caso("l'errore di rete non porta la chiave nel log", async () => {
+    await fallisce('rete', 5000, CHIAVE, async (indirizzo) => {
+      throw new TypeError(`fetch failed: ${indirizzo}`);
+    });
+  });
+
+  server.closeAllConnections();
+  server.close();
 });
 
 console.log(`\n[analisi] ${casi} casi, ${errori === 0 ? 'tutti come atteso' : 'CON ERRORI'}.`);

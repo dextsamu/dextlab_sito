@@ -1,0 +1,41 @@
+{
+  "lighthouseVersion": "12.8.2",
+  "requestedUrl": "https://trattoria-prova.example/",
+  "finalDisplayedUrl": "https://trattoria-prova.example/",
+  "categories": {
+    "performance": { "id": "performance", "score": 0.57 },
+    "accessibility": { "id": "accessibility", "score": 0.88 },
+    "seo": { "id": "seo", "score": 0.9 },
+    "best-practices": { "id": "best-practices", "score": 0.96 }
+  },
+  "audits": {
+    "viewport": { "id": "viewport", "score": 1, "scoreDisplayMode": "metricSavings" },
+    "viewport-insight": { "id": "viewport-insight", "score": 1, "scoreDisplayMode": "numeric" },
+    "document-title": { "id": "document-title", "score": 1, "scoreDisplayMode": "binary" },
+    "meta-description": { "id": "meta-description", "score": 0, "scoreDisplayMode": "binary" },
+    "is-crawlable": { "id": "is-crawlable", "score": 1, "scoreDisplayMode": "binary" },
+    "font-size": { "id": "font-size", "score": null, "scoreDisplayMode": "notApplicable" },
+    "target-size": { "id": "target-size", "score": 0, "scoreDisplayMode": "binary" },
+    "largest-contentful-paint": {
+      "id": "largest-contentful-paint",
+      "score": 0.44,
+      "scoreDisplayMode": "numeric",
+      "numericValue": 4260.5,
+      "numericUnit": "millisecond"
+    },
+    "network-requests": {
+      "id": "network-requests",
+      "score": 1,
+      "scoreDisplayMode": "informative",
+      "details": {
+        "type": "table",
+        "items": [
+          { "url": "https://trattoria-prova.example/", "resourceType": "Document", "statusCode": 200 },
+          { "url": "http://trattoria-prova.example/logo.png", "resourceType": "Image", "statusCode": 200 },
+          { "url": "https://www.googletagmanager.com/gtag/js?id=G-PROVA", "resourceType": "Script", "statusCode": 200 },
+          { "url": "https://www.google-analytics.com/g/collect?v=2&tid=G-PROVA&gcs=G100", "resourceType": "Ping", "statusCode": 204 }
+        ]
+      }
+    }
+  }
+}
