@@ -16,14 +16,15 @@ export const nuovoId = (): string => randomBytes(16).toString('base64url');
 export const idValido = (id: string): boolean => /^[A-Za-z0-9_-]{22}$/.test(id);
 
 /**
- * L'analisi delle ultime 24 ore per lo stesso indirizzo, da riusare. È solo un
+ * L'analisi delle ultime 24 ore per lo stesso indirizzo, da riusare. Prima quelle
+ * senza email, per non dare a un visitatore la riga di un altro. È solo un
  * risparmio: se la ricerca fallisce si rifà l'analisi.
  */
 export async function cercaRecente(chiave: string): Promise<string | null> {
   const righe = await tryQuery<{ id: string }>(
     `SELECT id FROM site_analyses
       WHERE chiave = $1 AND created_at > now() - interval '24 hours'
-      ORDER BY created_at DESC LIMIT 1`,
+      ORDER BY (email IS NULL) DESC, created_at DESC LIMIT 1`,
     [chiave]
   );
   return righe[0]?.id ?? null;
@@ -81,7 +82,8 @@ export async function chiamatePsiOggi(): Promise<number> {
  * tiene l'email, o `null` se il referto non esiste.
  *
  * Per 24 ore visitatori diversi ricevono lo stesso referto, quindi l'email di un
- * altro non si sovrascrive mai: chi arriva dopo ottiene una copia con un id suo.
+ * altro non si sovrascrive mai: chi arriva dopo ottiene una copia con un id suo, e
+ * se riprova ritrova quella.
  * La condizione sta nella WHERE dell'UPDATE, così due richieste insieme non
  * passano entrambe: la seconda aspetta la prima e poi non trova più la riga libera.
  *
@@ -106,19 +108,55 @@ export async function registraEmail(
   );
   if (aggiornate.length > 0) return id;
 
-  // La copia tiene la data dell'originale (riuso e scadenza restano quelli) e non
-  // conta una seconda chiamata a PSI.
-  const copie = await query<{ id: string }>(
-    `INSERT INTO site_analyses
-       (id, chiave, host, referto, psi_usato, email,
-        consenso_invio_at, consenso_ricontatto_at, created_at)
-     SELECT $2, chiave, host, referto, false, $3,
-            now(), CASE WHEN $4::boolean THEN now() END, created_at
-       FROM site_analyses WHERE id = $1
-     RETURNING id`,
-    [id, nuovoId(), email, ricontatto]
-  );
-  return copie[0]?.id ?? null;
+  return copiaPer(id, email, ricontatto);
+}
+
+/**
+ * La copia di `id` intestata a `email`: quella che c'è già, altrimenti una nuova.
+ * Il blocco sulla riga di partenza mette in fila due invii dello stesso modulo,
+ * che altrimenti ne creerebbero due (e in elenco lo stesso contatto due volte).
+ */
+async function copiaPer(id: string, email: string, ricontatto: boolean): Promise<string | null> {
+  const client = await getPool().connect();
+  try {
+    await client.query('BEGIN');
+    await client.query('SELECT 1 FROM site_analyses WHERE id = $1 FOR UPDATE', [id]);
+    // Le copie di un referto ne condividono chiave e data.
+    let { rows } = await client.query<{ id: string }>(
+      `UPDATE site_analyses AS copia
+          SET consenso_invio_at = coalesce(copia.consenso_invio_at, now()),
+              consenso_ricontatto_at =
+                coalesce(copia.consenso_ricontatto_at, CASE WHEN $3::boolean THEN now() END)
+         FROM site_analyses AS origine
+        WHERE origine.id = $1
+          AND copia.chiave = origine.chiave
+          AND copia.created_at = origine.created_at
+          AND lower(copia.email) = lower($2::text)
+        RETURNING copia.id`,
+      [id, email, ricontatto]
+    );
+    if (rows.length === 0) {
+      // La copia tiene la data dell'originale (riuso e scadenza restano quelli) e
+      // non conta una seconda chiamata a PSI.
+      ({ rows } = await client.query<{ id: string }>(
+        `INSERT INTO site_analyses
+           (id, chiave, host, referto, psi_usato, email,
+            consenso_invio_at, consenso_ricontatto_at, created_at)
+         SELECT $2, chiave, host, referto, false, $3,
+                now(), CASE WHEN $4::boolean THEN now() END, created_at
+           FROM site_analyses WHERE id = $1
+         RETURNING id`,
+        [id, nuovoId(), email, ricontatto]
+      ));
+    }
+    await client.query('COMMIT');
+    return rows[0]?.id ?? null;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw err;
+  } finally {
+    client.release();
+  }
 }
 
 export async function segnaInviato(id: string): Promise<void> {

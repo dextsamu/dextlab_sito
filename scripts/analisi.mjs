@@ -87,6 +87,16 @@ await sezione('URL', async () => {
     assert.deepEqual(normalizzaUrl(lungo), { ok: false, motivo: 'formato' });
     assert.ok(performance.now() - inizio < 500, 'troppo lento');
   });
+  await caso('il limite vale anche dopo la codifica, che allunga fino a 9 volte', () => {
+    // 900 caratteri non latini diventano 8100: la chiave non entrerebbe nell'indice.
+    for (const input of [
+      `https://sito.it/${'中'.repeat(900)}`,
+      `https://sito.it/?q=${'中'.repeat(900)}`,
+      `sito.it/${'a'.repeat(2040)}`,
+    ]) {
+      assert.deepEqual(normalizzaUrl(input), { ok: false, motivo: 'formato' });
+    }
+  });
   await caso('2048 caratteri passano, 2049 no', () => {
     const base = 'https://sito.it/';
     valido(base + 'a'.repeat(2048 - base.length));

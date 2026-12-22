@@ -92,9 +92,12 @@ function senzaPuntiFinali(host: string) {
   return host.slice(0, fine);
 }
 
+/** La chiave è indicizzata nel database: oltre qualche migliaio di byte non ci entra. */
+const MAX_LUNGHEZZA = 2048;
+
 export function normalizzaUrl(input: string): UrlValido {
   // Prima di tutto il resto: il testo arriva da fuori, e il lavoro va limitato.
-  if (input.length > 2048) return { ok: false, motivo: 'formato' };
+  if (input.length > MAX_LUNGHEZZA) return { ok: false, motivo: 'formato' };
   const testo = input.trim();
   if (testo === '') return { ok: false, motivo: 'vuoto' };
 
@@ -134,12 +137,12 @@ export function normalizzaUrl(input: string): UrlValido {
   chiave.hostname = host;
   // Con una query la barra in fondo è un suo valore: toglierla farebbe riusare
   // il referto di un'altra pagina.
-  return {
-    ok: true,
-    url,
-    host,
-    chiave: url.search ? chiave.href : chiave.href.replace(/\/$/, ''),
-  };
+  const normalizzata = url.search ? chiave.href : chiave.href.replace(/\/$/, '');
+  // Di nuovo, perché la codifica allunga: un carattere non latino ne diventa 9.
+  if (url.href.length > MAX_LUNGHEZZA || normalizzata.length > MAX_LUNGHEZZA) {
+    return { ok: false, motivo: 'formato' };
+  }
+  return { ok: true, url, host, chiave: normalizzata };
 }
 
 const risolviSistema = async (host: string) =>

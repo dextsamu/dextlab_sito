@@ -68,15 +68,22 @@ const invecchia = (id, eta, ricontatto) =>
 
 try {
   await caso('la pulizia tiene 90 giorni, 24 mesi con il consenso al ricontatto', async () => {
-    const [vecchia, consentita, scaduta] = [await nuova(), await nuova(), await nuova()];
-    await invecchia(vecchia, '100 days', false);
-    await invecchia(consentita, '100 days', true);
-    await invecchia(scaduta, '25 months', true);
+    const righe = [
+      ['100 days', false],
+      ['100 days', true],
+      ['25 months', true],
+      ['89 days', false],
+      ['23 months', true],
+    ];
+    const ids = [];
+    for (const [eta, ricontatto] of righe) {
+      const id = await nuova();
+      await invecchia(id, eta, ricontatto);
+      ids.push(id);
+    }
     assert.ok((await pulisciScadute()) >= 2);
-    const restano = await query('SELECT id FROM site_analyses WHERE id = ANY($1)', [
-      [vecchia, consentita, scaduta],
-    ]);
-    assert.deepEqual(restano, [{ id: consentita }]);
+    const restano = await query('SELECT id FROM site_analyses WHERE id = ANY($1)', [ids]);
+    assert.deepEqual(restano.map((r) => r.id).sort(), [ids[1], ids[3], ids[4]].sort());
   });
 
   await caso('il referto salvato si rilegge, uno inesistente è null', async () => {
@@ -99,6 +106,17 @@ try {
     assert.equal(await cercaRecente(chiave), id);
     await invecchia(id, '25 hours', false);
     assert.equal(await cercaRecente(chiave), null);
+  });
+
+  await caso('si riusa prima un referto senza email, poi il più recente', async () => {
+    const chiave = `${MARCHIO}:riuso`;
+    const libera = await salvaReferto(chiave, referto, false);
+    await invecchia(libera, '2 hours', false);
+    const presa = await salvaReferto(chiave, referto, false);
+    await registraEmail(presa, 'anna@esempio.it', false);
+    assert.equal(await cercaRecente(chiave), libera);
+    await registraEmail(libera, 'bruno@esempio.it', false);
+    assert.equal(await cercaRecente(chiave), presa);
   });
 
   await caso('le chiamate PSI di oggi contano solo chi ha chiamato oggi', async () => {
@@ -151,6 +169,32 @@ try {
     assert.ok(clone.consenso_invio_at);
     assert.equal(clone.consenso_ricontatto_at, null);
     assert.equal(clone.inviato_at, null);
+  });
+
+  await caso('chi riprova con lo stesso id ritrova la sua copia', async () => {
+    const id = await nuova();
+    await registraEmail(id, 'anna@esempio.it', false);
+    const copia = await registraEmail(id, 'bruno@esempio.it', false);
+    const prima = await riga(copia);
+
+    assert.equal(await registraEmail(id, 'Bruno@Esempio.it', true), copia);
+    const dopo = await riga(copia);
+    assert.ok(dopo.consenso_ricontatto_at);
+    assert.deepEqual(dopo.consenso_invio_at, prima.consenso_invio_at);
+    assert.equal(await registraEmail(id, 'bruno@esempio.it', false), copia);
+    assert.deepEqual((await riga(copia)).consenso_ricontatto_at, dopo.consenso_ricontatto_at);
+
+    // Due invii insieme dello stesso modulo: una copia sola.
+    for (let giro = 0; giro < 5; giro++) {
+      const email = `carla${giro}@esempio.it`;
+      const [a, b] = await Promise.all([1, 2].map(() => registraEmail(id, email, false)));
+      assert.equal(a, b);
+    }
+    const [{ n: righe }] = await query(
+      'SELECT count(*)::int AS n FROM site_analyses WHERE chiave = (SELECT chiave FROM site_analyses WHERE id = $1)',
+      [id]
+    );
+    assert.equal(righe, 7);
   });
 
   await caso('due email insieme: nessuna cancella l’altra', async () => {
