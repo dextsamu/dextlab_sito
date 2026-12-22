@@ -14,6 +14,12 @@
  *   npm run analisi -- --verifica esce con 1 se un caso non è quello atteso
  */
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import http from 'node:http';
+import https from 'node:https';
+import net from 'node:net';
+import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
+import { scaricaPagina, urlRipiego } from '../src/lib/analisi/scarica.ts';
 import { ErroreAnalisi, ipPubblico, normalizzaUrl, risolviPubblico } from '../src/lib/analisi/url.ts';
 
 let casi = 0;
@@ -175,6 +181,319 @@ await sezione('URL', async () => {
   await caso('il risolutore di sistema rifiuta localhost', async () => {
     await assert.rejects(risolviPubblico('localhost'), lancia('host-privato'));
   });
+});
+
+await sezione('SCARICA', async () => {
+  const aperti = [];
+
+  /** Un server su 127.0.0.1, da chiudere alla fine con tutte le sue prese. */
+  async function ascolta(server) {
+    const prese = new Set();
+    server.on('connection', (s) => {
+      prese.add(s);
+      s.on('error', () => {});
+      s.on('close', () => prese.delete(s));
+    });
+    await new Promise((pronto) => server.listen(0, '127.0.0.1', pronto));
+    aperti.push(() => {
+      for (const s of prese) s.destroy();
+      server.close();
+    });
+    return server.address().port;
+  }
+  /** Un sito di prova che annota ciò che riceve. */
+  async function sito(gestore, certificato) {
+    const richieste = [];
+    const annota = (req, res) => {
+      richieste.push({ url: req.url, intestazioni: req.headers, sni: req.socket.servername });
+      gestore(req, res);
+    };
+    const porta = await ascolta(
+      certificato ? https.createServer(certificato, annota) : http.createServer(annota)
+    );
+    const url = new URL(`${certificato ? 'https' : 'http'}://127.0.0.1:${porta}/`);
+    return { porta, richieste, url };
+  }
+  const pagina = (testo, intestazioni = {}) => (_req, res) => {
+    res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', ...intestazioni });
+    res.end(testo);
+  };
+  const rinvia = (dove, stato = 301) => (_req, res) => {
+    res.writeHead(stato, { location: dove });
+    res.end();
+  };
+  const scarica = (url, opz = {}) => scaricaPagina(new URL(url), { consentiLoopback: true, ...opz });
+  const lancia = (codice) => (e) => {
+    assert.ok(e instanceof ErroreAnalisi, `non è un ErroreAnalisi: ${e.stack}`);
+    assert.equal(e.codice, codice);
+    return true;
+  };
+  /** Gli indirizzi verso cui si apre una connessione mentre gira `prova`. */
+  async function connessioni(prova) {
+    const originale = net.Socket.prototype.connect;
+    const verso = [];
+    net.Socket.prototype.connect = function (...args) {
+      const primo = Array.isArray(args[0]) ? args[0][0] : args[0];
+      verso.push(primo?.host);
+      return originale.apply(this, args);
+    };
+    try {
+      await prova();
+    } finally {
+      net.Socket.prototype.connect = originale;
+    }
+    return verso;
+  }
+  const durata = async (prova) => {
+    const inizio = performance.now();
+    await prova();
+    return performance.now() - inizio;
+  };
+
+  const fixture = (nome) => readFileSync(new URL(`./fixtures/analisi/${nome}`, import.meta.url));
+  const tls = { key: fixture('SOLO-TEST-chiave.pem'), cert: fixture('SOLO-TEST-certificato.pem') };
+
+  await caso('200 con HTML, intestazioni minuscole, nessun cookie, User-Agent nostro', async () => {
+    const s = await sito(pagina('<h1>ciao</h1>', { 'X-Prova': 'Si' }));
+    const r = await scarica(s.url);
+    assert.equal(r.stato, 200);
+    assert.equal(r.html, '<h1>ciao</h1>');
+    assert.equal(r.urlFinale, s.url.href);
+    assert.equal(r.troncata, false);
+    assert.equal(r.https, false);
+    assert.equal(r.certificatoValido, null);
+    assert.equal(r.intestazioni['x-prova'], 'Si');
+    for (const { intestazioni } of s.richieste) {
+      assert.equal(intestazioni.cookie, undefined);
+      assert.equal(intestazioni.authorization, undefined);
+      assert.equal(intestazioni['user-agent'], 'DextLab-Analisi/1.0 (+https://dextlab.it/analisi)');
+    }
+  });
+  await caso('tre redirect relativi si seguono, senza rimandare i cookie', async () => {
+    const s = await sito((req, res) => {
+      if (req.url === '/') return pagina('radice')(req, res);
+      const n = Number(req.url.slice(2));
+      if (n === 3) return pagina('fine')(req, res);
+      res.writeHead(302, { location: `p${n + 1}`, 'set-cookie': 'a=1' });
+      res.end();
+    });
+    const r = await scarica(new URL('p0', s.url));
+    assert.equal(r.html, 'fine');
+    assert.equal(r.urlFinale, new URL('p3', s.url).href);
+    assert.ok(s.richieste.every((q) => q.intestazioni.cookie === undefined));
+  });
+  await caso('il quarto redirect è di troppo', async () => {
+    const s = await sito((req, res) => rinvia(`/p${Number(req.url.slice(2)) + 1}`)(req, res));
+    await assert.rejects(scarica(s.url), lancia('troppi-redirect'));
+  });
+  await caso('redirect ai metadati cloud: rifiutato senza contattarli', async () => {
+    const s = await sito(rinvia('http://169.254.169.254/latest/meta-data/'));
+    const verso = await connessioni(() => assert.rejects(scarica(s.url), lancia('host-privato')));
+    assert.ok(verso.length > 0, 'la spia non ha visto connessioni');
+    assert.deepEqual(verso.filter((h) => h !== '127.0.0.1'), []);
+  });
+  await caso('redirect verso localhost o un altro IP interno', async () => {
+    for (const dove of ['http://localhost/', 'http://10.0.0.1/', 'http://127.0.0.2/', 'http://[::1]/']) {
+      const s = await sito(rinvia(dove));
+      await assert.rejects(scarica(s.url), lancia('host-privato'), dove);
+    }
+  });
+  await caso('redirect verso uno schema o una porta vietati', async () => {
+    for (const dove of ['ftp://sito.it/', 'https://sito.it:8443/', 'http://u:p@sito.it/', 'http://']) {
+      const s = await sito(rinvia(dove));
+      await assert.rejects(scarica(s.url), lancia('irraggiungibile'), dove);
+    }
+  });
+  await caso('senza consentiLoopback 127.0.0.1 non si contatta', async () => {
+    const s = await sito(pagina('segreto'));
+    const verso = await connessioni(async () => {
+      await assert.rejects(scaricaPagina(new URL('http://127.0.0.1/')), lancia('host-privato'));
+      await assert.rejects(scaricaPagina(s.url), lancia('irraggiungibile'));
+    });
+    assert.deepEqual(verso, []);
+    assert.equal(s.richieste.length, 0);
+  });
+  await caso('un nome che risolve a un IP privato: nessuna connessione', async () => {
+    for (const ip of ['10.0.0.1', '127.0.0.1', '169.254.169.254']) {
+      const verso = await connessioni(() =>
+        assert.rejects(
+          scaricaPagina(new URL('https://interno.test/'), { risolvi: async () => [ip] }),
+          lancia('host-privato')
+        )
+      );
+      assert.deepEqual(verso, [], ip);
+    }
+  });
+  await caso('un nome che non si risolve è irraggiungibile', async () => {
+    const giu = async () => {
+      throw new Error('ENOTFOUND');
+    };
+    await assert.rejects(scarica('http://manca.test/', { risolvi: giu }), lancia('irraggiungibile'));
+  });
+  await caso('3 MB di pagina si tagliano a 2 MB', async () => {
+    const s = await sito(pagina('a'.repeat(3_000_000)));
+    const r = await scarica(s.url);
+    assert.equal(r.troncata, true);
+    assert.equal(r.html.length, 2_000_000);
+  });
+  await caso('gzip, deflate e br si leggono anche se non richiesti', async () => {
+    const forme = { gzip: gzipSync, deflate: deflateSync, br: brotliCompressSync };
+    for (const [nome, comprimi] of Object.entries(forme)) {
+      const s = await sito(pagina(comprimi('compresso'), { 'content-encoding': nome }));
+      assert.equal((await scarica(s.url)).html, 'compresso', nome);
+      assert.equal(s.richieste[0].intestazioni['accept-encoding'], 'identity');
+    }
+  });
+  await caso('una bomba gzip si ferma al tetto', async () => {
+    const bomba = gzipSync(Buffer.alloc(50_000_000, 'a'));
+    const s = await sito(pagina(bomba, { 'content-encoding': 'gzip' }));
+    const r = await scarica(s.url);
+    assert.equal(r.troncata, true);
+    assert.equal(r.html.length, 2_000_000);
+  });
+  await caso('il charset viene dall’intestazione o dal meta', async () => {
+    const latino = (t) => Buffer.from(t, 'latin1');
+    const a = await sito(pagina(latino('città'), { 'content-type': 'text/html; charset=ISO-8859-1' }));
+    assert.equal((await scarica(a.url)).html, 'città');
+    const meta = '<meta charset="windows-1252">però';
+    const b = await sito(pagina(latino(meta), { 'content-type': 'text/html' }));
+    assert.equal((await scarica(b.url)).html, meta);
+    const c = await sito(pagina('così', { 'content-type': 'text/html; charset=inventato' }));
+    assert.equal((await scarica(c.url)).html, 'così');
+  });
+  await caso('un’intestazione enorme non passa', async () => {
+    const s = await sito(pagina('x', { 'x-enorme': 'a'.repeat(100_000) }));
+    await assert.rejects(scarica(s.url), lancia('irraggiungibile'));
+  });
+
+  await caso('risposta che non arriva: timeout', async () => {
+    const s = await sito(() => {});
+    const ms = await durata(() => assert.rejects(scarica(s.url, { timeoutMs: 300 }), lancia('timeout')));
+    assert.ok(ms < 1000, `${ms} ms`);
+  });
+  await caso('un corpo a gocce non supera il tempo totale', async () => {
+    const s = await sito((req, res) => {
+      res.writeHead(200);
+      const goccia = setInterval(() => res.write('a'), 30);
+      res.on('close', () => clearInterval(goccia));
+    });
+    const ms = await durata(() => assert.rejects(scarica(s.url, { timeoutMs: 400 }), lancia('timeout')));
+    assert.ok(ms < 1200, `${ms} ms`);
+  });
+  await caso('anche il DNS sta nel tempo totale', async () => {
+    const muto = () => new Promise(() => {});
+    await assert.rejects(
+      scarica('http://lento.test/', { risolvi: muto, timeoutMs: 300 }),
+      lancia('timeout')
+    );
+  });
+  await caso('il tempo totale comprende tutti i redirect', async () => {
+    const s = await sito((req, res) => {
+      setTimeout(() => rinvia(`/p${Number(req.url.slice(2)) + 1}`)(req, res), 150);
+    });
+    await assert.rejects(scarica(s.url, { timeoutMs: 350 }), lancia('timeout'));
+  });
+
+  await caso('certificato non valido: si segnala e si legge lo stesso', async () => {
+    const s = await sito(pagina('dentro'), tls);
+    const r = await scarica(`https://prova.test:${s.porta}/`, { risolvi: async () => ['127.0.0.1'] });
+    assert.equal(r.https, true);
+    assert.equal(r.certificatoValido, false);
+    assert.equal(r.html, 'dentro');
+    assert.equal(r.urlFinale, `https://prova.test:${s.porta}/`);
+    // La connessione va all'IP validato, ma SNI e Host restano il nome.
+    assert.equal(s.richieste[0].sni, 'prova.test');
+    assert.equal(s.richieste[0].intestazioni.host, `prova.test:${s.porta}`);
+  });
+
+  await caso('il ripiego va sulla porta 80, stesso host e percorso', () => {
+    const ripieghi = {
+      'https://sito.it/a?b=1': 'http://sito.it/a?b=1',
+      'https://sito.it:80/a': 'http://sito.it/a',
+      'http://sito.it:443/': 'http://sito.it/',
+      'https://127.0.0.1:5000/': 'http://127.0.0.1:5000/',
+    };
+    for (const [da, a] of Object.entries(ripieghi)) assert.equal(urlRipiego(new URL(da)).href, a);
+  });
+  await caso('sito senza HTTPS: si legge in http', async () => {
+    const s = await sito(pagina('solo http'));
+    const r = await scarica(`https://127.0.0.1:${s.porta}/menu`);
+    assert.equal(r.html, 'solo http');
+    assert.equal(r.https, false);
+    assert.equal(r.certificatoValido, null);
+    assert.equal(r.urlFinale, `http://127.0.0.1:${s.porta}/menu`);
+  });
+  await caso('HTTPS muto: si ripiega a metà del tempo', async () => {
+    const web = http.createServer(pagina('ripiego'));
+    // 0x16 apre un saluto TLS: lo si lascia senza risposta.
+    const porta = await ascolta(
+      net.createServer((presa) => {
+        presa.once('data', (dati) => {
+          if (dati[0] === 0x16) return;
+          presa.pause();
+          presa.unshift(dati);
+          web.emit('connection', presa);
+          presa.resume();
+        });
+      })
+    );
+    let r;
+    const ms = await durata(async () => {
+      r = await scarica(`https://127.0.0.1:${porta}/`, { timeoutMs: 800 });
+    });
+    assert.equal(r.html, 'ripiego');
+    assert.equal(r.https, false);
+    assert.ok(ms >= 350 && ms < 800, `${ms} ms`);
+  });
+  await caso('HTTPS lento a rispondere non è «senza HTTPS»', async () => {
+    const s = await sito((req, res) => setTimeout(() => pagina('lento')(req, res), 500), tls);
+    const r = await scarica(s.url, { timeoutMs: 800 });
+    assert.equal(r.https, true);
+    assert.equal(r.html, 'lento');
+  });
+  await caso('http che rimanda a un https rotto: irraggiungibile, senza giri', async () => {
+    const s = await sito((req, res) => rinvia(`https://127.0.0.1:${s.porta}/`)(req, res));
+    await assert.rejects(scarica(`https://127.0.0.1:${s.porta}/`), lancia('irraggiungibile'));
+    // La pagina e la prova di httpVersoHttps, nient'altro.
+    assert.ok(s.richieste.length <= 2, `${s.richieste.length} richieste`);
+  });
+  await caso('porta chiusa: irraggiungibile', async () => {
+    const libera = net.createServer();
+    await new Promise((pronto) => libera.listen(0, '127.0.0.1', pronto));
+    const { port } = libera.address();
+    await new Promise((chiuso) => libera.close(chiuso));
+    await assert.rejects(scarica(`https://127.0.0.1:${port}/`), lancia('irraggiungibile'));
+  });
+
+  await caso('httpVersoHttps vero se la radice in http rimanda a https', async () => {
+    for (const stato of [301, 302, 307, 308]) {
+      const s = await sito((req, res) =>
+        req.url === '/' ? rinvia('https://sito.it/', stato)(req, res) : pagina('x')(req, res)
+      );
+      assert.equal((await scarica(new URL('p', s.url))).httpVersoHttps, true, `${stato}`);
+    }
+  });
+  await caso('httpVersoHttps falso se resta in http', async () => {
+    const s = await sito(pagina('x'));
+    assert.equal((await scarica(s.url)).httpVersoHttps, false);
+    const t = await sito((req, res) =>
+      req.url === '/' ? rinvia('/home')(req, res) : pagina('x')(req, res)
+    );
+    assert.equal((await scarica(new URL('p', t.url))).httpVersoHttps, false);
+  });
+  await caso('httpVersoHttps nullo se la prova non risponde, senza errore', async () => {
+    const s = await sito((req, res) => {
+      if (req.url !== '/') pagina('x')(req, res);
+    });
+    let r;
+    const ms = await durata(async () => {
+      r = await scarica(new URL('p', s.url), { timeoutMs: 600 });
+    });
+    assert.equal(r.httpVersoHttps, null);
+    assert.ok(ms < 600, `${ms} ms`);
+  });
+
+  for (const chiudi of aperti) chiudi();
 });
 
 console.log(`\n[analisi] ${casi} casi, ${errori === 0 ? 'tutti come atteso' : 'CON ERRORI'}.`);
