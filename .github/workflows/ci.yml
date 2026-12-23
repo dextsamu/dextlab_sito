@@ -66,7 +66,9 @@ jobs:
       - name: I caratteri sono serviti dal sito, non da Google
         run: |
           fail=0
-          if grep -rqE 'fonts\.(googleapis|gstatic)\.com' src/; then
+          # traccianti.ts nomina quel dominio perché l'analisi lo riconosce nei siti
+          # degli altri: è l'unico file che può farlo.
+          if grep -rqE --exclude=traccianti.ts 'fonts\.(googleapis|gstatic)\.com' src/; then
             echo "::error::un collegamento a Google Fonts nei template blocca l'esecuzione degli script che lo seguono"
             fail=1
           else
