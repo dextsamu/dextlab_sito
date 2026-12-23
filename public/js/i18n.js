@@ -494,7 +494,7 @@
     'Ti spiego cosa farei e da dove partirei. Rispondo entro 24 ore, senza impegno.': 'I will explain what I would do and where I would start. I reply within 24 hours, no commitment.',
     'Sistemiamolo insieme': 'Let’s fix it together',
     'Ricevi il referto via email': 'Get the report by email',
-    'Ti mando il riepilogo dei cinque controlli e il link al referto.': 'I will send you the summary of the five checks and the link to the report.',
+    'Ti mando il riepilogo dei controlli e il link al referto.': 'I will send you the summary of the checks and the link to the report.',
     'Voglio ricevere questo referto via email (necessario per l’invio).': 'I want to receive this report by email (required to send it).',
     'Dext Lab può ricontattarmi per propormi come sistemare il sito (facoltativo).': 'Dext Lab may contact me to suggest how to fix the website (optional).',
     'Inviami il referto': 'Send me the report',

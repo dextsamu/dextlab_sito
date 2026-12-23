@@ -55,9 +55,13 @@ function isPreviewRequest(url: URL): boolean {
 /**
  * Nelle statistiche l'id di un referto non entra: chi lo legge apre il referto. Può
  * arrivare dal percorso, dal referer e da «/?analisi=<id>» (il modulo contatti).
+ * Non entra nemmeno il sito scritto dal visitatore: senza JavaScript resta in
+ * «/analisi?url=…», che diventa il referer della pagina dopo.
  */
-function senzaIdReferto(indirizzo: string): string {
-  return indirizzo.replace(/(\/analisi\/|[?&]analisi=)[^/?&#]+/g, '$1referto');
+function senzaDatiAnalisi(indirizzo: string): string {
+  return indirizzo
+    .replace(/(\/analisi\/|[?&]analisi=)[^/?&#]+/g, '$1referto')
+    .replace(/(\/analisi\/?\?(?:[^#]*&)?url=)[^&#]*/g, '$1sito');
 }
 
 /**
@@ -131,11 +135,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   // Il tracciamento è best-effort e non deve mai impedire la risposta.
   context.locals.visitToken = await trackVisit(
-    senzaIdReferto(url.pathname),
+    senzaDatiAnalisi(url.pathname),
     showsMaintenance,
     context.locals.clientIp,
     request.headers.get('user-agent') ?? '',
-    senzaIdReferto(referer),
+    senzaDatiAnalisi(referer),
     campagna
   );
 

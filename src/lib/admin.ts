@@ -316,6 +316,20 @@ export async function recentAnalyses(limit = 200, soloRicontatto = false): Promi
   );
 }
 
+/**
+ * Le analisi legate a un indirizzo, anche scritto in parte. Serve a chi chiede di
+ * essere cancellato, quindi un errore del database esce: un elenco vuoto direbbe
+ * «di te non c'è niente» senza averlo guardato.
+ */
+export async function analysesByEmail(email: string, limit = 200): Promise<AnalisiRow[]> {
+  return query<AnalisiRow>(
+    `SELECT id, host, referto, email, consenso_ricontatto_at, inviato_at, created_at
+       FROM site_analyses WHERE strpos(lower(email), lower($1)) > 0
+      ORDER BY created_at DESC, id LIMIT $2`,
+    [email, limit]
+  );
+}
+
 // ------------------------------------------------------- CRUD contenuti --
 
 /**

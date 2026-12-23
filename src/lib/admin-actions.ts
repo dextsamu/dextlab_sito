@@ -46,6 +46,8 @@ function back(context: APIContext, path: string): Response {
 export interface ActionOutcome {
   /** Response da restituire, se l'azione è stata gestita. */
   response: Response | null;
+  /** L'email cercata in Analisi: la pagina mostra i risultati invece di un redirect. */
+  cerca?: string;
 }
 
 /**
@@ -71,6 +73,8 @@ export async function handleAdminPost(context: APIContext, redirectTo: string): 
 
   const action = String(form.get('action') ?? '');
   const id = Number.parseInt(String(form.get('id') ?? '0'), 10) || 0;
+  // Viaggia nel corpo e mai nell'indirizzo: nei log e nella cronologia non deve finire.
+  const cerca = String(form.get('cerca') ?? '').trim().slice(0, 190);
 
   try {
     // CRUD sulle tabelle di contenuto: save_<tabella> / delete_<tabella>.
@@ -104,6 +108,8 @@ export async function handleAdminPost(context: APIContext, redirectTo: string): 
         setFlash(cookies, 'Lead eliminato.');
         break;
       }
+      case 'analisi_cerca':
+        return { response: null, cerca };
       case 'analisi_cancella_email': {
         // L'id di un'analisi è un testo casuale, non il numero letto qui sopra.
         const tolte = await cancellaEmail(String(form.get('id') ?? ''));
@@ -112,6 +118,8 @@ export async function handleAdminPost(context: APIContext, redirectTo: string): 
           tolte > 0 ? 'Email e consensi cancellati. Il referto resta.' : 'Nessuna email da cancellare.',
           tolte > 0 ? 'ok' : 'error'
         );
+        // Dai risultati di una ricerca si resta lì: si vede se ne rimangono altre.
+        if (cerca) return { response: null, cerca };
         break;
       }
       case 'save_settings': {

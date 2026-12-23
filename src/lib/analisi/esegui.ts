@@ -24,6 +24,25 @@ import {
 const TEMPO_TOTALE_MS = 50_000;
 const TEMPO_PSI_MS = 45_000;
 
+/**
+ * Quante analisi girano insieme, in tutto il sito: ognuna tiene in memoria una pagina
+ * e resta aperta fino a 50 secondi, e il limite per visitatore non ferma molti
+ * visitatori diversi.
+ */
+export const MAX_INSIEME = 10;
+let inCorso = 0;
+
+/** Occupa un posto e restituisce come liberarlo; `null` se sono tutti presi. */
+export function occupaPosto(): (() => void) | null {
+  if (inCorso >= MAX_INSIEME) return null;
+  inCorso++;
+  let occupato = true;
+  return () => {
+    if (occupato) inCorso--;
+    occupato = false;
+  };
+}
+
 /** Si sostituiscono solo nel banco di prova. */
 const DIPENDENZE = { scarica: scaricaPagina, psi: chiamaPsi, chiave: pagespeedKey };
 

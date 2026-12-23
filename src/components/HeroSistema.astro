@@ -68,7 +68,9 @@ function etichette(tags: string): string[] {
       >
         <span class="siti-bar" aria-hidden="true">
           <span class="work-browser-dots"><i></i><i></i><i></i></span>
-          <span>https://{dominio(l.url)}</span>
+          {/* Senza «https://», come nei browser: un indirizzo completo come testo di
+              un link per Lighthouse non dice dove porta. */}
+          <span>{dominio(l.url)}</span>
         </span>
         <img
           src={l.figura}

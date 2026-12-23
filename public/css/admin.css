@@ -183,6 +183,9 @@ tr.mkt-diretto td{color:var(--mut)}
 .analisi .contatto>*{display:block}
 .analisi .contatto .etichetta{width:fit-content;margin-bottom:4px;padding:2px 9px;border-radius:999px;background:#8bd89e;color:#04121a;font-size:.75rem}
 .analisi .contatto form{margin-top:8px}
+.cerca{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px}
+.cerca label{color:var(--mut);font-size:.85rem}
+.cerca input{flex:0 1 280px;min-width:0;padding:8px 10px;border-radius:8px;border:1px solid var(--bord);background:var(--bg);color:var(--txt)}
 tr.da-ricontattare{background:rgba(139,216,158,.07)}
 /* Sul telefono ogni analisi è un riquadro: quattro colonne non ci stanno. */
 @media(max-width:720px){

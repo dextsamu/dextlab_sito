@@ -8,7 +8,7 @@
  */
 import AdminLayout from '../../layouts/AdminLayout.astro';
 import { guardAdmin, handleAdminPost } from '../../lib/admin-actions.ts';
-import { leadStats, recentAnalyses } from '../../lib/admin.ts';
+import { analysesByEmail, leadStats, recentAnalyses } from '../../lib/admin.ts';
 import { hostLeggibile, luci } from '../../lib/analisi/riepilogo.ts';
 import { csrfToken } from '../../lib/auth.ts';
 import { dateTime } from '../../lib/format.ts';
@@ -19,14 +19,31 @@ if (denied) return denied;
 const soloRicontatto = Astro.url.searchParams.get('solo') === 'ricontatto';
 
 // Dopo l'azione si torna allo stesso elenco da cui si è partiti.
-const { response } = await handleAdminPost(
+const { response, cerca = '' } = await handleAdminPost(
   Astro,
   soloRicontatto ? '/admin/analisi?solo=ricontatto' : '/admin/analisi'
 );
 if (response) return response;
 
 const csrf = csrfToken(Astro.cookies);
-const [analisi, lead] = await Promise.all([recentAnalyses(200, soloRicontatto), leadStats()]);
+// `null`: la ricerca non è riuscita, che non è «nessun risultato».
+const [analisi, lead] = await Promise.all([
+  cerca
+    ? analysesByEmail(cerca).catch((err: { code?: string }) => {
+        console.error('[admin] ricerca delle analisi fallita:', err.code ?? 'errore');
+        return null;
+      })
+    : recentAnalyses(200, soloRicontatto),
+  leadStats(),
+]);
+
+const vuoto = !analisi
+  ? 'La ricerca non è riuscita: riprova tra poco.'
+  : cerca
+    ? 'Nessuna analisi con questa email.'
+    : soloRicontatto
+      ? 'Nessuno da ricontattare.'
+      : 'Nessuna analisi.';
 
 // La parte prima della chiocciola può contenere «?» o «&», che in un mailto
 // aggiungerebbero destinatari o testo.
@@ -34,11 +51,16 @@ const scriviA = (email: string) => `mailto:${email.split('@').map(encodeURICompo
 ---
 
 <AdminLayout current="analisi" title="Analisi" newLeads={lead.newCount}>
-  <h1>{soloRicontatto ? 'Analisi: da ricontattare' : 'Analisi del sito'}</h1>
+  <h1>{cerca ? 'Analisi: ricerca' : soloRicontatto ? 'Analisi: da ricontattare' : 'Analisi del sito'}</h1>
 
   <p class="hint" style="margin:-6px 0 16px">
     {
-      soloRicontatto ? (
+      cerca ? (
+        <>
+          Email che contengono <strong>{cerca}</strong>.{' '}
+          <a href="/admin/analisi">← tutte le analisi</a>
+        </>
+      ) : soloRicontatto ? (
         <>
           Solo chi ha accettato di essere ricontattato, dal consenso più recente.{' '}
           <a href="/admin/analisi">← tutte le analisi</a>
@@ -52,13 +74,20 @@ const scriviA = (email: string) => `mailto:${email.split('@').map(encodeURICompo
     <br />L’indirizzo non è verificato: l’ha scritto chi ha fatto l’analisi.
   </p>
 
+  <form class="cerca" method="post" action="/admin/analisi">
+    <input type="hidden" name="csrf" value={csrf} />
+    <label for="cerca">Cerca per email</label>
+    <input type="text" id="cerca" name="cerca" value={cerca} maxlength="190" autocomplete="off" spellcheck="false" />
+    <button class="btn-s" name="action" value="analisi_cerca">Cerca</button>
+  </form>
+
   <table class="leads analisi">
     <thead>
       <tr><th>Data</th><th>Sito</th><th>Esito</th><th>Email</th></tr>
     </thead>
     <tbody>
       {
-        analisi.map((a) => {
+        analisi?.map((a) => {
           const esiti = luci(a.referto);
           return (
             <tr class:list={{ 'da-ricontattare': a.consenso_ricontatto_at }}>
@@ -101,6 +130,7 @@ const scriviA = (email: string) => `mailto:${email.split('@').map(encodeURICompo
                   <form method="post">
                     <input type="hidden" name="csrf" value={csrf} />
                     <input type="hidden" name="id" value={a.id} />
+                    {cerca && <input type="hidden" name="cerca" value={cerca} />}
                     <button
                       class="btn-s danger"
                       name="action"
@@ -117,10 +147,10 @@ const scriviA = (email: string) => `mailto:${email.split('@').map(encodeURICompo
         })
       }
       {
-        analisi.length === 0 && (
+        !analisi?.length && (
           <tr>
             <td colspan="4" class="hint">
-              {soloRicontatto ? 'Nessuno da ricontattare.' : 'Nessuna analisi.'}
+              {vuoto}
             </td>
           </tr>
         )

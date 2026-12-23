@@ -20,7 +20,7 @@ import https from 'node:https';
 import net from 'node:net';
 import { brotliCompressSync, deflateSync, gzipSync } from 'node:zlib';
 import { idValido, nuovoId } from '../src/lib/analisi/archivio.ts';
-import { eseguiAnalisi } from '../src/lib/analisi/esegui.ts';
+import { eseguiAnalisi, MAX_INSIEME, occupaPosto } from '../src/lib/analisi/esegui.ts';
 import { chiamaPsi, estraiPsi } from '../src/lib/analisi/psi.ts';
 import { scaricaPagina, urlRipiego } from '../src/lib/analisi/scarica.ts';
 import { PAROLA_SEMAFORO, TESTI, TITOLI_AREA } from '../src/lib/analisi/testi.ts';
@@ -859,6 +859,27 @@ await sezione('REGOLE', async () => {
     }
   });
 
+  await caso('un documento che non è una pagina web non si giudica', () => {
+    const con = (tipo, html = COMPLETA) => pagina({ html, intestazioni: { 'content-type': tipo } });
+    for (const tipo of [
+      'application/pdf',
+      'image/jpeg',
+      'text/plain; charset=utf-8',
+      'application/json',
+      'application/octet-stream',
+    ]) {
+      const p = con(tipo, '%PDF-1.7 <</Type /Catalog>>');
+      assert.equal(htmlLeggibile(p), '', tipo);
+      attesa(valutaTelefono(null, htmlLeggibile(p)), 'nd', 'telefono-non-letto');
+      attesa(valutaGoogle(null, p), 'nd', 'google-non-letto');
+      attesa(valutaPrivacy(null, htmlLeggibile(p)), 'nd', 'privacy-non-letta');
+      attesa(valutaSicurezza(p), 'verde', 'sicurezza-ok-connessione');
+    }
+    for (const tipo of ['text/html', ' Text/HTML;charset=utf-8', 'application/xhtml+xml', '']) {
+      assert.equal(htmlLeggibile(con(tipo)), COMPLETA, tipo);
+    }
+  });
+
   await caso('sicurezza: tutto a posto', () => {
     attesa(valutaSicurezza(pagina()), 'verde', 'sicurezza-ok');
     attesa(valutaSicurezza(pagina({ httpVersoHttps: null })), 'verde', 'sicurezza-ok');
@@ -1537,6 +1558,20 @@ await sezione('Esecuzione', async () => {
       { codice: 'timeout' }
     );
     assert.equal(chiamato, false);
+  });
+  await caso('i posti insieme sono contati, e uno liberato due volte vale uno', () => {
+    const presi = Array.from({ length: MAX_INSIEME }, () => occupaPosto());
+    assert.ok(presi.every(Boolean));
+    assert.equal(occupaPosto(), null);
+    presi[0]();
+    presi[0]();
+    const nuovo = occupaPosto();
+    assert.ok(nuovo);
+    assert.equal(occupaPosto(), null);
+    for (const libera of [nuovo, ...presi]) libera();
+    const ancora = Array.from({ length: MAX_INSIEME }, () => occupaPosto());
+    assert.ok(ancora.every(Boolean));
+    ancora.forEach((libera) => libera());
   });
   await caso('una pagina di errore non si giudica', async () => {
     const { referto } = await esegui({ scarica: async () => ({ ...pagina, stato: 500 }) });

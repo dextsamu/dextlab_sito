@@ -1576,11 +1576,15 @@ jobs:
           # lo riceve nell'indirizzo.
           curl -s -o /dev/null -e "$base/analisi/$id" "$base/?analisi=$id"
           curl -s -o /dev/null -e "$base/?analisi=$id" "$base/termini"
+          # Senza JavaScript il sito scritto dal visitatore resta in ?url=.
+          curl -s -o /dev/null -e "$base/analisi?x=1&url=sito-segreto.it&y=2" "$base/termini"
+          uguale "nessun sito analizzato nelle statistiche" '0 1' \
+            "$(sql "select count(*) filter (where referer like '%segreto%') || ' ' || count(*) filter (where referer like '%/analisi?x=1&url=sito&y=2') from visits")"
           uguale "nessun id nelle statistiche" 0 "$(sql "select count(*) from visits where path like '%$id%' or referer like '%$id%'")"
           uguale 'ma le visite ai referti si contano' t "$(sql "select count(*) > 0 from visits where path = '/analisi/referto'")"
 
           sql "delete from site_analyses where id = '$id'" > /dev/null
-          sql "delete from visits where path like '/analisi%' or referer like '%/analisi/referto' or referer like '%analisi=referto'" > /dev/null
+          sql "delete from visits where path like '/analisi%' or referer like '%/analisi/referto' or referer like '%analisi=referto' or referer like '%/analisi?%url=sito%'" > /dev/null
           exit $fail
 
       # I due ingressi dalla home. Il modulo è un GET senza JavaScript: se cambiasse
@@ -1805,6 +1809,17 @@ jobs:
           atteso 'email e consensi non ci sono più' '-|f|f|f' "$(riga "id = '$diBruno'")"
           atteso 'il referto resta' 200 "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:4321/analisi/$diBruno")"
           atteso 'le altre righe sono intatte' "$prima" "$(altre)"
+
+          # --- Cercare un'email, per chi chiede di essere cancellato -------------
+          sql "insert into site_analyses (id, chiave, host, referto, email) values ('ci_cerca_uno_000000000', 'c1', 'consensi.esempio.it', '{}', 'Dora_x@esempio.it'), ('ci_cerca_due_000000000', 'c2', 'consensi.esempio.it', '{}', 'dora_x@esempio.it'), ('ci_cerca_tre_000000000', 'c3', 'consensi.esempio.it', '{}', 'doraax@esempio.it')" > /dev/null
+          cerca() { curl -s -b $jar -H 'Origin: http://127.0.0.1:4321' "$@" http://127.0.0.1:4321/admin/analisi; }
+          trovate() { quante 'value="analisi_cancella_email"' "$1"; }
+          atteso 'trova l’email in ogni analisi, e «_» non è un jolly' 2 \
+            "$(trovate "$(cerca -d "csrf=$csrf" -d action=analisi_cerca --data-urlencode 'cerca= DORA_X@esempio.it ')")"
+          atteso 'senza csrf non cerca' 0 "$(quante 'dora_x' "$(cerca -d csrf=sbagliato -d action=analisi_cerca -d cerca=dora_x)")"
+          atteso 'chi non c’è' 1 "$(quante 'Nessuna analisi con questa email' "$(cerca -d "csrf=$csrf" -d action=analisi_cerca -d cerca=nessuno@esempio.it)")"
+          dopo=$(cerca -d "csrf=$csrf" -d action=analisi_cancella_email -d id=ci_cerca_uno_000000000 --data-urlencode 'cerca=dora_x@esempio.it')
+          atteso 'dopo la cancellazione restano i risultati' 1 "$(trovate "$dopo")"
 
           sql "delete from site_analyses where host = 'consensi.esempio.it'" > /dev/null
           sql "delete from rate_limits where rl_key like 'analisi-email%' or rl_key like 'login%'" > /dev/null

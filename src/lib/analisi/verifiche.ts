@@ -95,11 +95,15 @@ function controlloAntiBot(html: string): boolean {
 }
 
 /**
- * L'HTML, oppure '' se non è la pagina del sito: un errore, il vuoto, un controllo
- * anti-bot, un rimando. Giudicare quelli vorrebbe dire inventare difetti.
+ * L'HTML, oppure '' se non è la pagina del sito: un errore, il vuoto, un PDF o
+ * un'immagine, un controllo anti-bot, un rimando. Giudicare quelli vorrebbe dire
+ * inventare difetti.
  */
-export function htmlLeggibile({ stato, html }: PaginaScaricata): string {
+export function htmlLeggibile({ stato, html, intestazioni }: PaginaScaricata): string {
   if (stato >= 400 || html.trim() === '') return '';
+  // Se il tipo non è dichiarato il browser prova a indovinarlo: si legge lo stesso.
+  const tipo = intestazioni['content-type']?.trim();
+  if (tipo && !/^(?:text\/html|application\/xhtml\+xml)\b/i.test(tipo)) return '';
   if (html.length > MAX_PASSAGGIO) return html;
   return rimandaSubito(html) || controlloAntiBot(html) ? '' : html;
 }

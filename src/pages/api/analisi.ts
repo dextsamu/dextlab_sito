@@ -9,7 +9,7 @@
  */
 import type { APIRoute } from 'astro';
 import { cercaRecente, chiamatePsiOggi, salvaReferto } from '../../lib/analisi/archivio.ts';
-import { eseguiAnalisi } from '../../lib/analisi/esegui.ts';
+import { eseguiAnalisi, occupaPosto } from '../../lib/analisi/esegui.ts';
 import { ErroreAnalisi, normalizzaUrl } from '../../lib/analisi/url.ts';
 import { rateLimit } from '../../lib/db.ts';
 import { pagespeedKey } from '../../lib/env.ts';
@@ -57,10 +57,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
   const valido = normalizzaUrl(testo);
   if (!valido.ok) return fail(valido.motivo, 400);
 
+  let libera: ReturnType<typeof occupaPosto> = null;
   try {
     // Prima del limite: rileggere un referto già pronto non costa niente.
     const recente = await cercaRecente(valido.chiave);
     if (recente) return json({ ok: true, id: recente });
+
+    // Anche questo prima del limite: chi trova tutto occupato non perde un tentativo.
+    libera = occupaPosto();
+    if (!libera) {
+      console.warn('[analisi] troppe analisi insieme: richiesta rifiutata');
+      return fail('servizio', 503);
+    }
 
     if (!(await rateLimit('analisi', 5, 3600, locals.clientIp))) return fail('limite', 429);
 
@@ -79,6 +87,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
       if (stato) return fail(err.codice, stato);
     }
     return fail('servizio', 503);
+  } finally {
+    libera?.();
   }
 };
 
