@@ -282,7 +282,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
   */
   if (esitoSpam.spam) {
     console.warn(
-      `[contact] spam da ${ip ?? '(ip ignoto)'}: ${esitoSpam.motivi.join('; ')}. Salvato: ${leadSaved}.`
+      `[contact] spam: ${esitoSpam.motivi.join('; ')}. Salvato: ${leadSaved}.`
     );
     return ok('Messaggio inviato! Ti rispondo entro 24 ore.');
   }

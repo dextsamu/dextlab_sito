@@ -80,7 +80,7 @@ async function giro(): Promise<void> {
         continue;
       }
       await query('UPDATE appointments SET reminded_at = now() WHERE id = $1', [app.id]);
-      console.log(`[promemoria] inviato per #${app.id} (${app.email}).`);
+      console.log(`[promemoria] inviato per #${app.id}.`);
     }
   } catch (err) {
     // Un errore qui non deve fermare il timer: al giro successivo si riprova.
