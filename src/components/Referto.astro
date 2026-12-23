@@ -1,0 +1,250 @@
+---
+/**
+ * Il referto: cinque semafori in cima, poi un riquadro per area.
+ *
+ * Riceve solo il referto, mai la riga del database: lì può esserci l'email di un
+ * altro visitatore, e questa pagina non deve né mostrarla né far capire che c'è.
+ *
+ * i18n.js traduce nodi di testo interi: ciò che cambia da sito a sito (nomi, numeri,
+ * date) sta sempre in un elemento suo, fuori dalle frasi.
+ *
+ * Un referto vecchio può contenere aree o codici che non esistono più: si saltano.
+ */
+import { domainToUnicode } from 'node:url';
+import IconaAnalisi from './IconaAnalisi.astro';
+import { PAROLA_SEMAFORO, TESTI, TITOLI_AREA } from '../lib/analisi/testi.ts';
+import type { Referto, Semaforo } from '../lib/analisi/tipi.ts';
+
+interface Props {
+  id: string;
+  referto: Referto;
+  /** L'indirizzo completo di questa pagina: serve a chi la stampa. */
+  indirizzo: string;
+}
+
+const { id, referto, indirizzo } = Astro.props;
+
+const voci = (referto.voci ?? [])
+  .filter((v) => Object.hasOwn(TITOLI_AREA, v.area) && Object.hasOwn(PAROLA_SEMAFORO, v.semaforo))
+  .map((v) => ({
+    ...v,
+    valori: v.valori ?? {},
+    testi: (v.codici ?? []).filter((c) => Object.hasOwn(TESTI, c)).map((c) => TESTI[c]!),
+  }));
+
+// Quanti per colore, dal più grave: la prima cosa che si vuole sapere.
+const ORDINE: Semaforo[] = ['rosso', 'giallo', 'verde', 'nd'];
+const conteggi = ORDINE.map((semaforo) => ({
+  semaforo,
+  quanti: voci.filter((v) => v.semaforo === semaforo).length,
+})).filter((c) => c.quanti > 0);
+
+// «pizzeria-è.it» si salva come «xn--pizzeria--…»: il proprietario non lo riconosce.
+const host = domainToUnicode(referto.host ?? '') || referto.host;
+
+const creato = new Date(referto.creatoIl);
+const data = Number.isNaN(creato.getTime())
+  ? null
+  : creato.toLocaleDateString('it-IT', {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+      timeZone: 'Europe/Rome',
+    });
+---
+
+<header class="rf-testa">
+  <span class="eyebrow">Referto di Dext Lab</span>
+  <h1>{host}</h1>
+  <dl class="rf-meta">
+    {
+      data && (
+        <div>
+          <dt>Data dell’analisi</dt>
+          <dd>
+            <time datetime={creato.toISOString()}>{data}</time>
+          </dd>
+        </div>
+      )
+    }
+    <div>
+      <dt>Pagina analizzata</dt>
+      <dd class="rf-pagina">{referto.url}</dd>
+    </div>
+    <div class="solo-stampa">
+      <dt>Indirizzo di questo referto</dt>
+      <dd>{indirizzo}</dd>
+    </div>
+  </dl>
+</header>
+
+<nav class="an-pannello rf-riepilogo" aria-label="Riepilogo dei controlli">
+  <ul class="rf-conta">
+    {
+      conteggi.map((c) => (
+        <li class={`sem-${c.semaforo}`}>
+          <strong>{c.quanti}</strong>
+          <span>{PAROLA_SEMAFORO[c.semaforo]}</span>
+        </li>
+      ))
+    }
+  </ul>
+  <ul class="rf-luci">
+    {
+      voci.map((v, i) => (
+        <li class={`sem-${v.semaforo}`} style={`--i:${i}`}>
+          <a href={`#${v.area}`}>
+            <span class="rf-luce">
+              <IconaAnalisi nome={v.semaforo} />
+            </span>
+            <span class="rf-luce-testo">
+              <b>{TITOLI_AREA[v.area]}</b>
+              <span>{PAROLA_SEMAFORO[v.semaforo]}</span>
+            </span>
+          </a>
+        </li>
+      ))
+    }
+  </ul>
+</nav>
+
+<div class="rf-aree">
+  {
+    voci.map((v) => (
+      <article
+        id={v.area}
+        class={`rf-area sem-${v.semaforo}`}
+        data-area={v.area}
+        data-semaforo={v.semaforo}
+      >
+        <header>
+          <span class="rf-icona">
+            <IconaAnalisi nome={v.area} />
+          </span>
+          <h2>{TITOLI_AREA[v.area]}</h2>
+          <p class="rf-esito">
+            <IconaAnalisi nome={v.semaforo} />
+            <span>{PAROLA_SEMAFORO[v.semaforo]}</span>
+          </p>
+        </header>
+
+        {v.valori.punteggio && (
+          <div class="rf-misure">
+            <div class="rf-punteggio">
+              <svg viewBox="0 0 80 80" aria-hidden="true">
+                <circle cx="40" cy="40" r="35" />
+                <circle
+                  cx="40"
+                  cy="40"
+                  r="35"
+                  pathLength="100"
+                  stroke-dasharray={`${Number(v.valori.punteggio) || 0} 100`}
+                />
+              </svg>
+              <strong>{v.valori.punteggio}</strong>
+            </div>
+            <div>
+              <p>Punteggio di velocità di Google, su 100</p>
+              {v.valori.lcp && (
+                <p>
+                  <span>Il contenuto principale compare dopo</span>{' '}
+                  <strong>{v.valori.lcp}</strong> <span>secondi</span>
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {v.testi.map((t) => (
+          <div class="rf-punto">
+            <p>{t.frase}</p>
+            {t.rischio && (
+              <details open={v.semaforo === 'rosso'}>
+                <summary>Cosa rischi</summary>
+                <p>{t.rischio}</p>
+              </details>
+            )}
+          </div>
+        ))}
+
+        {v.valori.tracciatori && (
+          <p class="rf-servizi">
+            <span>Servizi trovati:</span> <strong>{v.valori.tracciatori}</strong>
+          </p>
+        )}
+      </article>
+    ))
+  }
+</div>
+
+<div class="rf-note">
+  <p>Questo è un controllo automatico di una sola pagina: non è un parere legale né una verifica completa del sito.</p>
+  {
+    referto.psi && (
+      <p>Per il suo test Google apre la pagina dai propri server: un sito può mostrargli qualcosa di diverso da quello che vedi tu, per esempio il banner dei cookie.</p>
+    )
+  }
+</div>
+
+<div class="an-pannello rf-azione">
+  <h2>Vuoi una mano?</h2>
+  <p>Ti spiego cosa farei e da dove partirei. Rispondo entro 24 ore, senza impegno.</p>
+  <a class="btn btn-primary" href={`/?analisi=${id}#contatti`}>Sistemiamolo insieme</a>
+</div>
+
+{/*
+  Il pulsante nasce spento e lo accende analisi.js: senza JavaScript l'invio
+  mostrerebbe la risposta grezza del server al posto di una pagina.
+  I messaggi sono già tutti nel markup, così i18n.js li trova e li traduce: lo script
+  decide solo quale si vede.
+*/}
+<form
+  class="rf-email"
+  id="referto-email-form"
+  action="/api/analisi-email"
+  method="POST"
+>
+  <h2>Ricevi il referto via email</h2>
+  <p class="rf-email-sunto">Ti mando il riepilogo dei cinque controlli e il link al referto.</p>
+  <input type="hidden" name="id" value={id} />
+  <div class="field">
+    <input
+      type="email"
+      id="referto-email"
+      name="email"
+      required
+      maxlength="190"
+      autocomplete="email"
+      aria-describedby="referto-email-stato"
+      placeholder=" "
+    />
+    <label for="referto-email">Email</label>
+  </div>
+  <label class="an-spunta">
+    <input type="checkbox" name="consenso_invio" value="1" required aria-describedby="referto-email-stato" />
+    <span>Voglio ricevere questo referto via email (necessario per l’invio).</span>
+  </label>
+  <label class="an-spunta">
+    <input type="checkbox" name="consenso_ricontatto" value="1" />
+    <span>Dext Lab può ricontattarmi per propormi come sistemare il sito (facoltativo).</span>
+  </label>
+  <input type="text" name="website" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true" />
+  <button type="submit" class="btn btn-ghost" disabled>
+    <span class="btn-testo">Inviami il referto</span>
+    <span class="btn-attesa">Invio in corso…</span>
+  </button>
+  <p class="rf-email-nota">
+    <span>Come tratto i tuoi dati:</span> <a href="/privacy">Privacy Policy</a>
+  </p>
+  <noscript><p>Per l’invio via email serve JavaScript. Puoi comunque salvare l’indirizzo di questa pagina.</p></noscript>
+  <div class="an-messaggi" id="referto-email-stato" role="status">
+    <p class="ok" data-messaggio="inviata" hidden>Referto inviato. Se non lo vedi tra qualche minuto, guarda nella posta indesiderata.</p>
+    <p data-messaggio="non-inviata" hidden>La richiesta è registrata, ma l’email non è partita. Intanto salva l’indirizzo di questa pagina: il referto è qui.</p>
+    <p class="err" data-messaggio="email" hidden>Controlla l’indirizzo email: è dove arriva il referto.</p>
+    <p class="err" data-messaggio="consenso" hidden>Per l’invio serve la prima casella: spuntala e riprova.</p>
+    <p class="err" data-messaggio="limite" hidden>Da questa connessione sono arrivate troppe richieste. Riprova tra un’ora.</p>
+    <p class="err" data-messaggio="id" hidden>Questo referto non è più disponibile. Per riceverlo fai una nuova analisi.</p>
+    <p class="err" data-messaggio="servizio" hidden>L’invio non è riuscito, e il problema è da questa parte. Riprova tra qualche minuto: il referto resta su questa pagina.</p>
+    <p class="err" data-messaggio="rete" hidden>Non ho ricevuto risposta. Controlla la connessione e riprova.</p>
+  </div>
+</form>

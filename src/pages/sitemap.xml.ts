@@ -11,6 +11,8 @@ import { getSettings } from '../lib/db.ts';
 
 const PAGES = [
   { path: '/', changefreq: 'monthly', priority: '1.0' },
+  // Solo il modulo: i referti sono indirizzi segreti, come gli appuntamenti.
+  { path: '/analisi', changefreq: 'monthly', priority: '0.8' },
   { path: '/privacy', changefreq: 'yearly', priority: '0.3' },
   { path: '/termini', changefreq: 'yearly', priority: '0.3' },
 ];

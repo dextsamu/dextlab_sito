@@ -1495,6 +1495,70 @@ jobs:
           sql "delete from rate_limits where rl_key like 'analisi:%'" > /dev/null
           exit $fail
 
+      # L'id è l'unica cosa che protegge un referto, e la riga può contenere l'email
+      # di un altro visitatore: si controlla che la pagina non la mostri, che non
+      # finisca in cache o in un indice, e che le statistiche non tengano l'id. In più
+      # i quattro esiti, che devono restare diversi: un link scaduto non è un errore.
+      - name: Le pagine dell'analisi rispondono
+        run: |
+          fail=0
+          base=http://127.0.0.1:4321
+          sql() { PGPASSWORD=dext_ci psql -h 127.0.0.1 -U dext -d dext -tAc "$1"; }
+          uguale() {
+            if [ "$2" = "$3" ]; then echo "  ok    $1"
+            else echo "::error::$1: '$3', atteso '$2'"; fail=1; fi
+          }
+          quante() { grep -oF -- "$1" <<<"$2" | wc -l | tr -d ' '; }
+          stato() { curl -s -o /dev/null -w '%{http_code}' "$base$1"; }
+
+          html=$(curl -s "$base/analisi")
+          uguale '/analisi risponde' 200 "$(stato /analisi)"
+          uguale 'il modulo' 1 "$(quante 'id="analisi-form"' "$html")"
+          uguale 'il campo' 1 "$(quante 'name="url"' "$html")"
+          uguale '/analisi si può indicizzare' 0 "$(quante 'content="noindex"' "$html")"
+          uguale "la home non carica analisi.js" 0 "$(quante 'analisi.js' "$(curl -s "$base/")")"
+
+          id=AAAAAAAAAAAAAAAAAAAAAA
+          # Un codice e un'area che non esistono: un referto vecchio non rompe la pagina.
+          referto='{"url":"https://prova.esempio.it/","host":"prova.esempio.it","psi":true,"creatoIl":"2026-12-22T10:00:00.000Z","voci":[
+            {"area":"velocita","semaforo":"rosso","codici":["velocita-lenta"],"valori":{"punteggio":"31","lcp":"8,4"}},
+            {"area":"telefono","semaforo":"giallo","codici":["telefono-testi-piccoli","codice-sparito"],"valori":{}},
+            {"area":"google","semaforo":"verde","codici":["google-ok"],"valori":{}},
+            {"area":"sicurezza","semaforo":"verde","codici":["sicurezza-ok"],"valori":{}},
+            {"area":"privacy","semaforo":"nd","codici":["privacy-non-letta"],"valori":{}},
+            {"area":"area-sparita","semaforo":"rosso","codici":[],"valori":{}}]}'
+          sql "insert into site_analyses (id, chiave, host, referto, email) values ('$id', 'https://prova.esempio.it', 'prova.esempio.it', '$referto', 'riservata@esempio.it')" > /dev/null
+
+          html=$(curl -s "$base/analisi/$id")
+          uguale 'il referto risponde' 200 "$(stato "/analisi/$id")"
+          uguale 'noindex' 1 "$(quante 'content="noindex"' "$html")"
+          uguale 'cinque aree' 5 "$(quante 'data-area=' "$html")"
+          uguale 'un solo «cosa rischi» aperto, quello del rosso' 1 "$(quante '<details open' "$html")"
+          uguale "il modulo dell'email" 1 "$(quante 'id="referto-email-form"' "$html")"
+          uguale "l'email della riga non esce" 0 "$(quante 'riservata' "$html")"
+          testa=$(curl -s -D - -o /dev/null "$base/analisi/$id" | tr -d '\r')
+          uguale 'nessuna copia in cache' 1 "$(grep -ciE '^cache-control: private, no-store$' <<<"$testa")"
+          uguale "l'id non va ad altri siti" 1 "$(grep -ciE '^referrer-policy: same-origin$' <<<"$testa")"
+
+          uguale 'id con la forma sbagliata' 404 "$(stato /analisi/abc)"
+          uguale 'referto che non esiste' 410 "$(stato /analisi/BBBBBBBBBBBBBBBBBBBBBB)"
+          uguale 'e lo dice' 1 "$(curl -s "$base/analisi/BBBBBBBBBBBBBBBBBBBBBB" | grep -c '<h1>Referto scaduto</h1>')"
+
+          mappa=$(curl -s "$base/sitemap.xml")
+          uguale '/analisi è nella sitemap' 1 "$(quante '/analisi</loc>' "$mappa")"
+          uguale 'i referti no' 0 "$(quante '/analisi/' "$mappa")"
+
+          # Chi dal referto va altrove porta l'id nel referer, e il modulo contatti
+          # lo riceve nell'indirizzo.
+          curl -s -o /dev/null -e "$base/analisi/$id" "$base/?analisi=$id"
+          curl -s -o /dev/null -e "$base/?analisi=$id" "$base/termini"
+          uguale "nessun id nelle statistiche" 0 "$(sql "select count(*) from visits where path like '%$id%' or referer like '%$id%'")"
+          uguale 'ma le visite ai referti si contano' t "$(sql "select count(*) > 0 from visits where path = '/analisi/referto'")"
+
+          sql "delete from site_analyses where id = '$id'" > /dev/null
+          sql "delete from visits where path like '/analisi%' or referer like '%/analisi/referto' or referer like '%analisi=referto'" > /dev/null
+          exit $fail
+
       # Regressione: il controllo di origine di Astro confronta Origin con
       # url.origin, e l'adapter Node ricava lo schema dal socket ignorando
       # X-Forwarded-Proto. Dietro un proxy che termina il TLS diventa

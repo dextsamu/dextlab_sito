@@ -1,0 +1,95 @@
+---
+/**
+ * La pagina permanente di un referto.
+ *
+ * L'id è l'unica cosa che lo protegge, quindi non deve uscire da qui: niente
+ * indicizzazione, niente copie nelle cache, e il referer non va ad altri siti. Le
+ * statistiche delle visite lo tolgono da sé (src/middleware.ts).
+ *
+ * Quattro esiti, e nessuno finge di essere un altro: il referto (200), un id con la
+ * forma sbagliata (404), un referto che non c'è più (410) e il database che non
+ * risponde (503). Dire «scaduto» per un nostro guasto farebbe buttare via un link
+ * ancora buono.
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageLanguage from '../../components/PageLanguage.astro';
+import Referto from '../../components/Referto.astro';
+import { idValido, leggiAnalisi } from '../../lib/analisi/archivio.ts';
+import type { Referto as DatiReferto } from '../../lib/analisi/tipi.ts';
+import { versioned } from '../../lib/assets.ts';
+import { siteUrl } from '../../lib/env.ts';
+
+const { id = '' } = Astro.params;
+
+let referto: DatiReferto | null = null;
+let stato = 200;
+if (!idValido(id)) {
+  stato = 404;
+} else {
+  try {
+    // Solo il referto: l'email e i consensi della riga restano fuori dalla pagina.
+    referto = (await leggiAnalisi(id))?.referto ?? null;
+    if (!referto) stato = 410;
+  } catch (err) {
+    console.error('[analisi] referto non letto:', (err as { code?: string }).code ?? 'errore');
+    stato = 503;
+  }
+}
+
+Astro.response.status = stato;
+Astro.response.headers.set('Cache-Control', 'private, no-store');
+Astro.response.headers.set('Referrer-Policy', 'same-origin');
+
+const percorso = `/analisi/${id}`;
+
+const AVVISI: Record<number, { titolo: string; testo: string }> = {
+  404: {
+    titolo: 'Referto non trovato',
+    testo: 'Il link non è completo, o è stato copiato a metà. Controllalo, oppure fai una nuova analisi: è gratis.',
+  },
+  410: {
+    titolo: 'Referto scaduto',
+    testo: 'I referti si cancellano da soli dopo un certo periodo: questo non c’è più, oppure il link è sbagliato. Puoi fare subito una nuova analisi: è gratis.',
+  },
+  503: {
+    titolo: 'Referto non disponibile in questo momento',
+    testo: 'C’è un problema da questa parte, non nel tuo link. Riprova tra qualche minuto.',
+  },
+};
+const avviso = AVVISI[stato];
+---
+
+<BaseLayout
+  title={`${avviso?.titolo ?? 'Il referto del sito'} — Dext Lab`}
+  description="Il risultato dell’analisi gratuita di un sito: velocità, telefono, Google, sicurezza e privacy."
+  path={percorso}
+  noindex={true}
+  bodyClass="corpo-referto"
+>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow glow-1" aria-hidden="true"></div>
+
+  <main class="analisi container">
+    {
+      referto ? (
+        <>
+          <a href="/analisi" class="back">← Analizza un altro sito</a>
+          <Referto id={id} referto={referto} indirizzo={new URL(percorso, siteUrl() + '/').href} />
+        </>
+      ) : (
+        <>
+          <a href="/" class="back">← Torna al sito</a>
+          <header class="an-testa">
+            <h1>{avviso!.titolo}</h1>
+            <p>{avviso!.testo}</p>
+          </header>
+          {stato !== 503 && (
+            <a href="/analisi" class="btn btn-primary">Fai una nuova analisi</a>
+          )}
+        </>
+      )
+    }
+  </main>
+  <PageLanguage />
+  {referto && <script is:inline src={versioned('/js/analisi.js')} />}
+</BaseLayout>

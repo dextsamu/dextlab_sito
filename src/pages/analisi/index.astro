@@ -1,0 +1,139 @@
+---
+/**
+ * L'analisi gratuita: si scrive un indirizzo e si aspetta il referto.
+ *
+ * Il modulo è un GET verso questa stessa pagina, e non un POST verso l'API: se lo
+ * script non è ancora arrivato, premere il pulsante riporta qui con l'indirizzo già
+ * scritto e l'analisi parte da sola. È lo stesso ingresso di chi arriva dalla home.
+ *
+ * Il riquadro dei controlli è uno solo: prima dice cosa si guarda, durante l'attesa
+ * le stesse righe si accendono. Così la pagina non si sposta quando l'analisi parte.
+ *
+ * Tutti i messaggi sono già nel markup, nascosti: i18n.js li traduce insieme al
+ * resto, e analisi.js decide solo quale si vede.
+ */
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageLanguage from '../../components/PageLanguage.astro';
+import IconaAnalisi from '../../components/IconaAnalisi.astro';
+import { TITOLI_AREA } from '../../lib/analisi/testi.ts';
+import type { Area } from '../../lib/analisi/tipi.ts';
+import { versioned } from '../../lib/assets.ts';
+
+const url = (Astro.url.searchParams.get('url') ?? '').slice(0, 2048);
+
+const CONTROLLI: Record<Area, string> = {
+  velocita: 'Quanto ci mette ad aprirsi, con il test di Google.',
+  telefono: 'Se la pagina si adatta allo schermo.',
+  google: 'Titolo, descrizione e se può comparire nei risultati.',
+  sicurezza: 'Connessione protetta e certificato.',
+  privacy: 'Cosa si carica appena si apre la pagina.',
+};
+---
+
+<BaseLayout
+  title="Analisi gratuita del tuo sito — Dext Lab"
+  description="Scrivi l’indirizzo del tuo sito e scopri gratis come va su velocità, telefono, Google, sicurezza e privacy. Il referto è subito online, senza registrazione."
+  path="/analisi"
+>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow glow-1" aria-hidden="true"></div>
+
+  <main class="analisi container" data-analisi>
+    <a href="/" class="back">← Torna al sito</a>
+
+    <header class="an-testa">
+      <span class="eyebrow">Analisi gratuita</span>
+      <h1>Come sta il tuo <span class="grad">sito?</span></h1>
+      <p>Scrivi l’indirizzo: controllo cinque cose che contano per chi ti cerca e ti dico cosa ho trovato, in parole semplici.</p>
+    </header>
+
+    <form class="an-modulo" id="analisi-form" action="/analisi" method="GET">
+      <div class="field">
+        <input
+          type="text"
+          id="analisi-url"
+          name="url"
+          value={url}
+          required
+          inputmode="url"
+          autocomplete="url"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          enterkeyhint="go"
+          aria-describedby="analisi-stato analisi-errore"
+          placeholder=" "
+        />
+        <label for="analisi-url">Il tuo sito, es. miosito.it</label>
+      </div>
+      <button type="submit" class="btn btn-primary">
+        <span class="btn-testo">Analizza</span>
+        <span class="btn-attesa">Analisi in corso…</span>
+      </button>
+
+      <noscript><p class="an-noscript">Per fare l’analisi serve JavaScript: attivalo nel browser e ricarica la pagina.</p></noscript>
+
+      <div class="an-messaggi">
+        <div id="analisi-stato" role="status" aria-live="polite">
+          <p data-messaggio="invito">Gratis e senza registrazione: il referto si apre subito, senza lasciare l’email.</p>
+          <p data-messaggio="attesa" hidden>Analisi in corso: può volerci fino a un minuto. Resta su questa pagina.</p>
+          <p data-messaggio="ancora" hidden>Ci vuole ancora un momento: l’analisi è in corso. Resta su questa pagina.</p>
+          <p data-messaggio="pronto" hidden>Il referto è pronto: lo sto aprendo.</p>
+        </div>
+        <div id="analisi-errore" role="alert" data-analisi-errore>
+          <p class="err" data-messaggio="vuoto" hidden>Scrivi l’indirizzo del tuo sito, per esempio miosito.it.</p>
+          <p class="err" data-messaggio="formato" hidden>Questo indirizzo non sembra giusto. Controllalo: deve essere come miosito.it.</p>
+          <p class="err" data-messaggio="schema" hidden>Posso analizzare solo siti web: l’indirizzo può iniziare con http:// o https://, non con altro.</p>
+          <p class="err" data-messaggio="porta" hidden>Togli dall’indirizzo i due punti e il numero che segue: analizzo solo le porte standard dei siti.</p>
+          <p class="err" data-messaggio="credenziali" hidden>Sembra un’email, o un indirizzo con un nome utente. Scrivi solo il sito, per esempio miosito.it.</p>
+          <p class="err" data-messaggio="host-locale" hidden>Questo non è un indirizzo pubblico. Controlla che ci sia la parte finale, per esempio miosito.it.</p>
+          <p class="err" data-messaggio="host-privato" hidden>Questo indirizzo porta a una rete interna, non a un sito pubblico: non posso analizzarlo.</p>
+          <p class="err" data-messaggio="limite" hidden>Da questa connessione sono arrivate troppe analisi. Riprova tra un’ora.</p>
+          <p class="err" data-messaggio="irraggiungibile" hidden>Non riesco a raggiungere il sito. Controlla che l’indirizzo sia giusto e che si apra dal tuo browser.</p>
+          <p class="err" data-messaggio="timeout" hidden>Il sito ci mette troppo a rispondere e mi sono fermato. Riprova tra qualche minuto.</p>
+          <p class="err" data-messaggio="troppi-redirect" hidden>L’indirizzo rimanda troppe volte a un altro. Apri il sito nel browser e copia l’indirizzo che vedi alla fine.</p>
+          <p class="err" data-messaggio="servizio" hidden>L’analisi non è riuscita per un problema da questa parte, non del tuo sito. Riprova tra qualche minuto.</p>
+          <p class="err" data-messaggio="rete" hidden>Non ho ricevuto risposta. Controlla la connessione e riprova.</p>
+        </div>
+      </div>
+    </form>
+
+    <section class="an-pannello an-controlli" aria-labelledby="an-controlli-titolo">
+      <div class="an-controlli-testa">
+        <h2 id="an-controlli-titolo">Cosa controllo</h2>
+        <span class="an-in-corso" aria-hidden="true"><i></i><span>analisi in corso</span></span>
+      </div>
+      <ol>
+        {
+          (Object.keys(CONTROLLI) as Area[]).map((area) => (
+            <li data-fase={area}>
+              <span class="rf-icona">
+                <IconaAnalisi nome={area} />
+              </span>
+              <div>
+                <b>{TITOLI_AREA[area]}</b>
+                <p>{CONTROLLI[area]}</p>
+              </div>
+            </li>
+          ))
+        }
+        <li data-fase="referto">
+          <span class="rf-icona">
+            <IconaAnalisi nome="referto" />
+          </span>
+          <div>
+            <b>Il tuo referto</b>
+            <p>Si apre da solo appena è pronto.</p>
+          </div>
+        </li>
+      </ol>
+    </section>
+
+    <p class="an-nota">
+      <span>Analizzo solo la pagina che scrivi. Il suo indirizzo viene inviato a Google per il test di velocità.</span>{' '}
+      <a href="/privacy">Privacy Policy</a>
+    </p>
+  </main>
+  <PageLanguage />
+  <script is:inline src={versioned('/js/analisi.js')}></script>
+</BaseLayout>

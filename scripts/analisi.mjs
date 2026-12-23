@@ -1202,6 +1202,17 @@ await sezione('REGOLE', async () => {
     assert.equal(Object.keys(TITOLI_AREA).length, 5);
     assert.equal(Object.keys(PAROLA_SEMAFORO).length, 4);
   });
+  // Senza, chi legge in inglese troverebbe una frase italiana in mezzo al referto.
+  await caso('testi: ognuno ha la sua voce inglese in i18n.js', () => {
+    const dizionario = readFileSync(new URL('../public/js/i18n.js', import.meta.url), 'utf8');
+    const tutti = [
+      ...Object.values(TITOLI_AREA),
+      ...Object.values(PAROLA_SEMAFORO),
+      ...Object.values(TESTI).flatMap(({ frase, rischio }) => (rischio ? [frase, rischio] : [frase])),
+    ];
+    const scoperti = tutti.filter((testo) => !dizionario.includes(`'${testo}': '`));
+    assert.deepEqual(scoperti, []);
+  });
   await caso('testi: frasi intere, senza verdetti né cifre', () => {
     for (const [codice, { frase, rischio = '.' }] of Object.entries(TESTI)) {
       for (const testo of [frase, rischio]) {

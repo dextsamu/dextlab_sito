@@ -53,6 +53,14 @@ function isPreviewRequest(url: URL): boolean {
 }
 
 /**
+ * Nelle statistiche l'id di un referto non entra: chi lo legge apre il referto. Può
+ * arrivare dal percorso, dal referer e da «/?analisi=<id>» (il modulo contatti).
+ */
+function senzaIdReferto(indirizzo: string): string {
+  return indirizzo.replace(/(\/analisi\/|[?&]analisi=)[^/?&#]+/g, '$1referto');
+}
+
+/**
  * L'HTML deve essere sempre rivalidato, e va detto esplicitamente.
  *
  * Senza nessuna intestazione di cache un browser è libero di applicare la
@@ -123,11 +131,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
   // Il tracciamento è best-effort e non deve mai impedire la risposta.
   context.locals.visitToken = await trackVisit(
-    url.pathname,
+    senzaIdReferto(url.pathname),
     showsMaintenance,
     context.locals.clientIp,
     request.headers.get('user-agent') ?? '',
-    referer,
+    senzaIdReferto(referer),
     campagna
   );
 

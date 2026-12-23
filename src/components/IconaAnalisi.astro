@@ -1,0 +1,49 @@
+---
+/**
+ * Le icone dell'analisi: una per area e una per semaforo.
+ *
+ * Stesso modello di IconaGdpr (viewBox 24, tratto 1.6, colore ereditato), ma i nomi
+ * sono quelli dei tipi dell'analisi: un'area nuova senza icona non passa il
+ * controllo dei tipi.
+ *
+ * I quattro semafori hanno quattro forme diverse, non solo quattro colori: chi non
+ * distingue il rosso dal verde, o stampa in bianco e nero, li riconosce lo stesso.
+ *
+ * Decorative: il significato è sempre scritto accanto.
+ */
+import type { Area, Semaforo } from '../lib/analisi/tipi.ts';
+
+interface Props {
+  nome: Area | Semaforo | 'referto';
+}
+
+const TRACCIATI: Record<Props['nome'], string> = {
+  // Tachimetro.
+  velocita: '<path d="M4.5 18.5a9.5 9.5 0 1 1 15 0"/><path d="m12 13.5 4-5"/><circle cx="12" cy="13.5" r="1.4"/>',
+  telefono: '<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M10.5 18.5h3"/>',
+  // Lente.
+  google: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5.5 5.5"/>',
+  // Lucchetto.
+  sicurezza: '<rect x="4.5" y="10.5" width="15" height="10.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5M12 14.5v2.5"/>',
+  // Occhio: chi guarda il visitatore.
+  privacy: '<path d="M2.5 12S6 6.5 12 6.5 21.5 12 21.5 12 18 17.5 12 17.5 2.5 12 2.5 12Z"/><circle cx="12" cy="12" r="2.6"/>',
+  // Foglio con righe.
+  referto: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5M9 13h6M9 17h4"/>',
+
+  verde: '<circle cx="12" cy="12" r="9"/><path d="m8 12.3 2.8 2.8L16 9.5"/>',
+  giallo: '<path d="M12 3.5 2.8 19.5h18.4Z"/><path d="M12 10v4.5M12 17v.1"/>',
+  rosso: '<path d="M8.3 3h7.4L21 8.3v7.4L15.7 21H8.3L3 15.7V8.3Z"/><path d="m9 9 6 6M15 9l-6 6"/>',
+  nd: '<circle cx="12" cy="12" r="9" stroke-dasharray="3 3"/><path d="M8.5 12h7"/>',
+};
+---
+
+<svg
+  viewBox="0 0 24 24"
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.6"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  set:html={TRACCIATI[Astro.props.nome]}
+/>
