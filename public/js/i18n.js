@@ -343,7 +343,7 @@
     "I referti dell'analisi": 'Website check reports',
     "si cancellano da soli 90 giorni dopo l'analisi, o 24 mesi dopo se hai accettato di essere ricontattato. Con il referto si cancellano l'email e i consensi, e il link smette di funzionare. Se me lo chiedi, scrivendo all'indirizzo qui sopra, cancello l'email e i consensi prima della scadenza: per il referto vale allora il termine di 90 giorni. Dopo una cancellazione l'email può restare per un po' nei backup del database, finché non escono dagli ultimi 14 che il sito conserva, e negli avvisi che ho già ricevuto (vedi il punto 5).": 'are deleted automatically 90 days after the check, or 24 months after it if you agreed to be contacted again. Your email and consents are deleted with the report, and the link stops working. If you ask me to, by writing to the address above, I delete your email and consents before then: the 90-day limit then applies to the report. After a deletion, your email may remain for a while in the database backups, until they are no longer among the last 14 the website keeps, and in the notices I have already received (see section 5).',
     'I conteggi delle richieste': 'The request counters',
-    'valgono per la finestra a cui si riferiscono, al massimo un giorno. Quelli scaduti da più di un giorno si cancellano quando avvio un backup dal pannello del sito, non a una data fissa.': 'apply for the period they cover, one day at most. Those that expired more than a day ago are deleted when I start a backup from the website dashboard, not on a fixed date.',
+    'valgono per la finestra a cui si riferiscono, al massimo un giorno, e si cancellano da soli entro due giorni dalla fine di quella finestra.': 'apply for the period they cover, one day at most, and are deleted automatically within two days after the end of that period.',
     'Le statistiche di visita': 'Visitor statistics',
     "nascono già senza l'ultima parte dell'indirizzo IP: non c'è un dato completo da cancellare in un secondo momento.": 'are created without the final part of the IP address, so there is no complete address to delete later.',
     '5. Comunicazione a terzi': '5. Disclosure to third parties',
@@ -610,7 +610,7 @@
     const disclosurePrefix = 'I dati possono essere trattati da fornitori che agiscono come responsabili: chi ospita il sito e il servizio di posta con cui ricevo le notifiche.';
     if (normalizedKey.startsWith(disclosurePrefix)) {
       const telegram = normalizedKey.includes('Telegram')
-        ? ' New-message notifications are also sent through Telegram: the name, email, subject and opening part of the message are transmitted to Telegram.'
+        ? ' New-message notifications are also sent through Telegram: the name, email, subject and opening part of the message are transmitted to Telegram. The same goes for bookings: name, email, your phone number if provided, any notes you add, and the day, time and length of the call.'
         : '';
       return 'Data may be processed by service providers acting as processors: the website hosting provider and the email service used to receive notifications.' + telegram + ' Data is never sold or disclosed for marketing, and no advertising profiling takes place.';
     }

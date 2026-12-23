@@ -22,7 +22,8 @@ const t = titolare(impostazioni);
 
 /*
   Telegram è un destinatario, non un dettaglio tecnico: quando le notifiche sono
-  accese riceve nome, email, oggetto e l'inizio del messaggio di chi scrive. L'art.
+  accese riceve nome, email, oggetto e l'inizio del messaggio di chi scrive, più i
+  dati di chi prenota e di chi accetta di essere ricontattato. L'art.
   13 chiede i destinatari, e finché la riga era generica («hosting, servizio email»)
   questo non c'era. Legato all'interruttore e non scritto fisso perché la frase deve
   essere vera in entrambi gli stati: nominare un destinatario che non riceve niente
@@ -135,11 +136,10 @@ const aggiornata = 'dicembre 2026';
         finché non escono dagli ultimi 14 che il sito conserva, e negli avvisi che ho già ricevuto
         (vedi il punto 5).
       </li>
-      {/* pruneRateLimits (db.ts) gira solo dentro runBackup (backup.ts), non a scadenza. */}
+      {/* Due giorni: uno è l'attesa di pruneRateLimits (db.ts), l'altro il passo di pulizia.ts. */}
       <li>
         <strong>I conteggi delle richieste</strong> valgono per la finestra a cui si riferiscono, al
-        massimo un giorno. Quelli scaduti da più di un giorno si cancellano quando avvio un backup dal
-        pannello del sito, non a una data fissa.
+        massimo un giorno, e si cancellano da soli entro due giorni dalla fine di quella finestra.
       </li>
       <li>
         <strong>Le statistiche di visita</strong> nascono già senza l'ultima parte dell'indirizzo IP:
@@ -153,7 +153,7 @@ const aggiornata = 'dicembre 2026';
       e il servizio di posta con cui ricevo le notifiche.{' '}
       {
         avvisiTelegram &&
-          'Le notifiche dei nuovi messaggi arrivano anche su Telegram: a Telegram vengono trasmessi nome, email, oggetto e la parte iniziale del messaggio.'
+          'Le notifiche dei nuovi messaggi arrivano anche su Telegram: a Telegram vengono trasmessi nome, email, oggetto e la parte iniziale del messaggio. Lo stesso vale per le prenotazioni: nome, email, il telefono se lo scrivi, le note se le aggiungi, giorno, ora e durata della call.'
       } Non vengono venduti né ceduti per marketing, e non c'è nessuna profilazione pubblicitaria.
     </p>
     <p>
