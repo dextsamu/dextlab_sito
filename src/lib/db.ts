@@ -501,7 +501,10 @@ export async function rateLimit(bucket: string, max: number, windowSec: number, 
   }
 }
 
-/** Pulizia delle finestre scadute: chiamata dal backup, non serve un cron a parte. */
+/**
+ * Pulizia delle finestre chiuse da più di un giorno: quelle aperte non si toccano.
+ * La chiamano la pulizia giornaliera (analisi/pulizia.ts) e il backup dal sito.
+ */
 export async function pruneRateLimits(): Promise<void> {
   await tryQuery('DELETE FROM rate_limits WHERE reset_at < now() - interval \'1 day\'');
 }

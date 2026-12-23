@@ -25,7 +25,7 @@ import { avviaPuliziaAnalisi } from './lib/analisi/pulizia.ts';
   a caldo in sviluppo non fa partire un secondo timer.
 */
 avviaPromemoria();
-// Anche la pulizia dei referti scaduti, con lo stesso schema.
+// Anche la pulizia giornaliera di referti e conteggi scaduti, con lo stesso schema.
 avviaPuliziaAnalisi();
 
 /** Percorsi che non sono pagine visitabili: nessuna impostazione, nessun tracciamento. */

@@ -2,8 +2,9 @@
  * Banco di prova dell'archivio delle analisi, contro un PostgreSQL vero.
  *
  * Controlla le due regole che un errore renderebbe invisibili: la pulizia tiene i
- * dati per il tempo promesso nell'informativa, e l'email e il consenso di una
- * persona non vengono mai sovrascritti da un'altra che riusa lo stesso referto.
+ * dati per il tempo promesso nell'informativa (i referti e i conteggi delle
+ * richieste), e l'email e il consenso di una persona non vengono mai sovrascritti
+ * da un'altra che riusa lo stesso referto.
  *
  * Scrive nel database e chiama la pulizia vera, quindi parte solo con il
  * permesso esplicito. Tocca e cancella le sole righe che ha creato (più quelle
@@ -23,7 +24,8 @@ import {
   salvaReferto,
   segnaInviato,
 } from '../src/lib/analisi/archivio.ts';
-import { getPool, query } from '../src/lib/db.ts';
+import { puliziaGiornaliera } from '../src/lib/analisi/pulizia.ts';
+import { getPool, query, rateLimit } from '../src/lib/db.ts';
 
 if (!process.argv.includes('--database-di-prova') || process.env.NODE_ENV === 'production') {
   console.error('Scrive nel database: solo su uno di prova, con --database-di-prova.');
@@ -88,6 +90,23 @@ try {
     assert.ok((await pulisciScadute()) >= 2);
     const restano = await query('SELECT id FROM site_analyses WHERE id = ANY($1)', [ids]);
     assert.deepEqual(restano.map((r) => r.id).sort(), [ids[1], ids[3], ids[4]].sort());
+  });
+
+  await caso('il giro giornaliero toglie i conteggi scaduti e tiene quelli aperti', async () => {
+    const secchio = (nome) => `${MARCHIO}:${nome}`;
+    // Il limite più lungo del sito: tre invii al giorno per destinatario, già esauriti.
+    for (let i = 0; i < 3; i++) await rateLimit(secchio('aperto'), 3, 86_400, 'x');
+    await rateLimit(secchio('scaduto'), 3, 86_400, 'x');
+    await query(
+      `UPDATE rate_limits SET reset_at = now() - interval '25 hours' WHERE rl_key = $1`,
+      [`${secchio('scaduto')}:x`]
+    );
+    await puliziaGiornaliera();
+    const restano = await query('SELECT rl_key FROM rate_limits WHERE starts_with(rl_key, $1)', [
+      MARCHIO,
+    ]);
+    assert.deepEqual(restano.map((r) => r.rl_key), [`${secchio('aperto')}:x`]);
+    assert.equal(await rateLimit(secchio('aperto'), 3, 86_400, 'x'), false);
   });
 
   await caso('il referto salvato si rilegge, uno inesistente è null', async () => {
@@ -277,6 +296,7 @@ try {
   });
 } finally {
   await query('DELETE FROM site_analyses WHERE starts_with(chiave, $1)', [MARCHIO]);
+  await query('DELETE FROM rate_limits WHERE starts_with(rl_key, $1)', [MARCHIO]);
   await getPool().end();
 }
 
