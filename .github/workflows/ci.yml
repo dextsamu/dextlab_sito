@@ -1595,6 +1595,8 @@ jobs:
           home=$(curl -s "$base/")
           uguale 'il modulo' 1 "$(quante '<form[^>]*action="/analisi"[^>]*method="GET"' "$home")"
           uguale 'le voci nel menu e in fondo alla pagina' 2 "$(quante '<a href="/analisi"[^>]*>Analisi gratuita</a>' "$home")"
+          # Due campi non trovati sarebbero uguali fra loro.
+          uguale 'il campo si trova' 1 "$(quante '<input[^>]*name="url"' "$(campo "$home")")"
           uguale 'il campo è quello di /analisi' "$(campo "$(curl -s "$base/analisi")")" "$(campo "$home")"
           uguale "l'indirizzo arriva scritto nel modulo" 1 \
             "$(quante '<input[^>]*value="miosito.it"' "$(curl -s "$base/analisi?url=miosito.it")")"
