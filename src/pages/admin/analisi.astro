@@ -7,15 +7,25 @@
  * ragione accanto.
  */
 import AdminLayout from '../../layouts/AdminLayout.astro';
-import { guardAdmin } from '../../lib/admin-actions.ts';
+import { guardAdmin, handleAdminPost } from '../../lib/admin-actions.ts';
 import { leadStats, recentAnalyses } from '../../lib/admin.ts';
 import { hostLeggibile, luci } from '../../lib/analisi/riepilogo.ts';
+import { csrfToken } from '../../lib/auth.ts';
 import { dateTime } from '../../lib/format.ts';
 
 const denied = guardAdmin(Astro);
 if (denied) return denied;
 
 const soloRicontatto = Astro.url.searchParams.get('solo') === 'ricontatto';
+
+// Dopo l'azione si torna allo stesso elenco da cui si è partiti.
+const { response } = await handleAdminPost(
+  Astro,
+  soloRicontatto ? '/admin/analisi?solo=ricontatto' : '/admin/analisi'
+);
+if (response) return response;
+
+const csrf = csrfToken(Astro.cookies);
 const [analisi, lead] = await Promise.all([recentAnalyses(200, soloRicontatto), leadStats()]);
 
 // La parte prima della chiocciola può contenere «?» o «&», che in un mailto
@@ -87,6 +97,20 @@ const scriviA = (email: string) => `mailto:${email.split('@').map(encodeURICompo
                   </>
                 )}
                 {a.email && !a.inviato_at && <span class="nota">Referto non ancora inviato.</span>}
+                {a.email && (
+                  <form method="post">
+                    <input type="hidden" name="csrf" value={csrf} />
+                    <input type="hidden" name="id" value={a.id} />
+                    <button
+                      class="btn-s danger"
+                      name="action"
+                      value="analisi_cancella_email"
+                      data-confirm="Cancellare l’email e i consensi? Il referto resta."
+                    >
+                      Cancella email e consensi
+                    </button>
+                  </form>
+                )}
               </td>
             </tr>
           );

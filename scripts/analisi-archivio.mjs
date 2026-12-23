@@ -13,6 +13,7 @@
  */
 import assert from 'node:assert/strict';
 import {
+  cancellaEmail,
   cercaRecente,
   chiamatePsiOggi,
   leggiAnalisi,
@@ -232,6 +233,42 @@ try {
       [1, 2].map(() => registraEmail(altra, 'anna@esempio.it', true))
     );
     assert.equal(insieme.filter((r) => r.ricontattoNuovo).length, 1);
+  });
+
+  await caso('cancellare l’email toglie i consensi, anche dalle copie, e lascia il resto', async () => {
+    const id = await nuova();
+    await registraEmail(id, 'anna@esempio.it', true);
+    await segnaInviato(id);
+    const diBruno = await registra(id, 'bruno@esempio.it', true);
+    // Un'altra riga della stessa analisi con lo stesso indirizzo, scritto diverso.
+    const gemella = nuovoId();
+    await query(
+      `INSERT INTO site_analyses (id, chiave, host, referto, email, consenso_invio_at, created_at)
+       SELECT $2, chiave, host, referto, 'Anna@Esempio.it', now(), created_at
+         FROM site_analyses WHERE id = $1`,
+      [id, gemella]
+    );
+    const altroSito = await nuova();
+    await registraEmail(altroSito, 'anna@esempio.it', true);
+    const intatte = [await riga(diBruno), await riga(altroSito)];
+    const prima = await riga(id);
+
+    assert.equal(await cancellaEmail(id), 2);
+    const vuota = {
+      email: null,
+      consenso_invio_at: null,
+      consenso_ricontatto_at: null,
+      inviato_at: null,
+    };
+    assert.deepEqual(await riga(id), { ...prima, ...vuota });
+    assert.deepEqual(await riga(gemella), { ...prima, ...vuota, id: gemella });
+    assert.deepEqual([await riga(diBruno), await riga(altroSito)], intatte);
+
+    // Una seconda volta non c'è più niente da togliere, e la riga si può riusare.
+    assert.equal(await cancellaEmail(id), 0);
+    assert.equal(await cancellaEmail(nuovoId()), 0);
+    assert.equal(await cancellaEmail("' OR true --"), 0);
+    assert.equal((await registraEmail(id, 'carla@esempio.it', true)).id, id);
   });
 
   await caso('un id sconosciuto o di forma sbagliata non registra niente', async () => {

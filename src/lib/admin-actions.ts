@@ -23,6 +23,7 @@ import {
   dpoSettingsFromForm,
   prezziSettingsFromForm,
 } from './admin.ts';
+import { cancellaEmail } from './analisi/archivio.ts';
 import { runBackup, deleteBackup } from './backup.ts';
 import { randomBytes } from 'node:crypto';
 
@@ -101,6 +102,16 @@ export async function handleAdminPost(context: APIContext, redirectTo: string): 
       case 'lead_delete': {
         await deleteLead(id);
         setFlash(cookies, 'Lead eliminato.');
+        break;
+      }
+      case 'analisi_cancella_email': {
+        // L'id di un'analisi è un testo casuale, non il numero letto qui sopra.
+        const tolte = await cancellaEmail(String(form.get('id') ?? ''));
+        setFlash(
+          cookies,
+          tolte > 0 ? 'Email e consensi cancellati. Il referto resta.' : 'Nessuna email da cancellare.',
+          tolte > 0 ? 'ok' : 'error'
+        );
         break;
       }
       case 'save_settings': {

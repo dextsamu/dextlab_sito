@@ -182,6 +182,7 @@ tr.mkt-diretto td{color:var(--mut)}
 .analisi .sito,.analisi .contatto{overflow-wrap:anywhere}
 .analisi .contatto>*{display:block}
 .analisi .contatto .etichetta{width:fit-content;margin-bottom:4px;padding:2px 9px;border-radius:999px;background:#8bd89e;color:#04121a;font-size:.75rem}
+.analisi .contatto form{margin-top:8px}
 tr.da-ricontattare{background:rgba(139,216,158,.07)}
 /* Sul telefono ogni analisi è un riquadro: quattro colonne non ci stanno. */
 @media(max-width:720px){

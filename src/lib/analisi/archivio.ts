@@ -184,6 +184,28 @@ export async function segnaInviato(id: string): Promise<void> {
   await query('UPDATE site_analyses SET inviato_at = now() WHERE id = $1', [id]);
 }
 
+/**
+ * Toglie email e consensi quando la persona lo chiede; il referto resta, e senza il
+ * consenso torna a scadere a 90 giorni. Lo stesso indirizzo si toglie da tutte le copie
+ * di quell'analisi. Restituisce quante righe lo tenevano.
+ */
+export async function cancellaEmail(id: string): Promise<number> {
+  if (!idValido(id)) return 0;
+  const righe = await query(
+    `UPDATE site_analyses AS riga
+        SET email = NULL, consenso_invio_at = NULL,
+            consenso_ricontatto_at = NULL, inviato_at = NULL
+       FROM site_analyses AS scelta
+      WHERE scelta.id = $1
+        AND riga.chiave = scelta.chiave
+        AND riga.created_at = scelta.created_at
+        AND lower(riga.email) = lower(scelta.email)
+      RETURNING riga.id`,
+    [id]
+  );
+  return righe.length;
+}
+
 /** I termini di conservazione dichiarati nell'informativa. */
 export async function pulisciScadute(): Promise<number> {
   const { rowCount } = await getPool().query(

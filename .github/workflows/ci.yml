@@ -1666,6 +1666,27 @@ jobs:
           atteso 'il filtro lascia solo chi ha accettato' '1 0' \
             "$(quante '>Da ricontattare<' "$solo") $(quante 'bruno@' "$solo")"
 
+          # --- Chi chiede di non essere cercato si può togliere davvero ----------
+          atteso 'il comando c’è solo dove c’è un’email' 4 "$(quante 'value="analisi_cancella_email"' "$tutte")"
+          atteso 'e chiede conferma' 4 "$(quante 'data-confirm=' "$tutte")"
+          diBruno=$(sql "select id from site_analyses where email = 'bruno@esempio.it'")
+          csrf=$(grep -oE 'name="csrf" value="[a-f0-9]{64}"' <<<"$tutte" | head -1 | grep -oE '[a-f0-9]{64}')
+          cancella() {
+            curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$@" -d "id=$diBruno" -d action=analisi_cancella_email \
+              'http://127.0.0.1:4321/admin/analisi?solo=ricontatto'
+          }
+          altre() { sql "select count(*), count(email), count(consenso_ricontatto_at), md5(string_agg(t::text, '' order by id)) from site_analyses t where host = 'consensi.esempio.it' and id <> '$diBruno'"; }
+          prima=$(altre)
+          atteso 'senza sessione porta all’accesso' '303 http://127.0.0.1:4321/admin' "$(cancella -H 'Origin: http://127.0.0.1:4321' -d "csrf=$csrf")"
+          atteso 'da un altro sito è rifiutata' '403 ' "$(cancella -b $jar -H 'Origin: https://altro.example' -d "csrf=$csrf")"
+          cancella -b $jar -H 'Origin: http://127.0.0.1:4321' -d csrf=sbagliato > /dev/null
+          atteso 'nessuna delle tre ha cancellato' 'bruno@esempio.it|t|f|f' "$(riga "id = '$diBruno'")"
+          atteso 'dal pannello torna allo stesso elenco' '303 http://127.0.0.1:4321/admin/analisi?solo=ricontatto' \
+            "$(cancella -b $jar -H 'Origin: http://127.0.0.1:4321' -d "csrf=$csrf")"
+          atteso 'email e consensi non ci sono più' '-|f|f|f' "$(riga "id = '$diBruno'")"
+          atteso 'il referto resta' 200 "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:4321/analisi/$diBruno")"
+          atteso 'le altre righe sono intatte' "$prima" "$(altre)"
+
           sql "delete from site_analyses where host = 'consensi.esempio.it'" > /dev/null
           sql "delete from rate_limits where rl_key like 'analisi-email%' or rl_key like 'login%'" > /dev/null
           exit $fail
