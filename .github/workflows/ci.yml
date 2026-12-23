@@ -2653,7 +2653,7 @@ jobs:
             && echo "  ok    con le notifiche accese l'informativa nomina Telegram" \
             || { echo "::error::notifiche Telegram accese e informativa che non lo dice"; fail=1; }
           imposta tg_enabled ''
-          curl -s http://127.0.0.1:4321/privacy | grep -qF 'anche su Telegram' \
+          curl -s http://127.0.0.1:4321/privacy | grep -qF 'Telegram' \
             && { echo "::error::Telegram nominato mentre le notifiche sono spente"; fail=1; } \
             || echo "  ok    con le notifiche spente non nomina Telegram"
 
@@ -2661,7 +2661,9 @@ jobs:
           #    prenotazione chiede anche il telefono, e prima non era scritto da
           #    nessuna parte: un dato raccolto e non dichiarato è il caso che l'art.
           #    13 vuole escludere.
-          for atteso in 'telefono' 'giorno e l' 'troncato'; do
+          #    Con l'analisi gratuita si aggiungono chi riceve l'indirizzo della pagina
+          #    e per quanto resta il referto: gli stessi termini di pulisciScadute.
+          for atteso in 'telefono' 'giorno e l' 'troncato' 'PageSpeed' '90 giorni' '24 mesi'; do
             grep -qF "$atteso" <<<"$priv" && echo "  ok    l'informativa nomina: $atteso" \
               || { echo "::error::l'informativa non nomina: $atteso"; fail=1; }
           done

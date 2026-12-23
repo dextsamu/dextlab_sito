@@ -37,7 +37,7 @@ const avvisiTelegram = settingOn(impostazioni, 'tg_enabled');
   nessuno — che è esattamente il tipo di affermazione falsa che una pagina legale
   non può contenere. Chi cambia il testo qui sotto cambia anche questa riga.
 */
-const aggiornata = 'agosto 2026';
+const aggiornata = 'dicembre 2026';
 ---
 
 <BaseLayout
@@ -69,11 +69,20 @@ const aggiornata = 'agosto 2026';
         note se le aggiungi, e il giorno e l'ora che scegli.
       </li>
       <li>
+        <strong>Dall'analisi gratuita del sito</strong>: l'indirizzo della pagina che chiedi di
+        analizzare e il referto che ne esce. Il referto non dice chi l'ha chiesto, ma chiunque abbia
+        il link può aprirlo. L'email la salvo solo se chiedi di riceverlo via email, insieme alla data
+        e all'ora dell'invio e dei consensi che dai: uno per l'invio, uno facoltativo per essere
+        ricontattato. Per limitare gli invii conto anche le richieste verso la stessa email: in quel
+        conteggio è salvata come codice, non in chiaro. Se mi scrivi partendo dal referto, il
+        messaggio resta collegato a quel referto.
+      </li>
+      <li>
         <strong>Dati tecnici</strong>: indirizzo IP e browser. Per le statistiche di visita
         l'indirizzo IP viene <strong>troncato prima di essere salvato</strong>, e quello completo non
-        entra nel database. Resta invece per intero in due casi, ed è scritto qui perché è la
-        differenza che conta: nel conteggio che limita gli invii ripetuti, e insieme a una
-        prenotazione.
+        entra nel database. Resta invece per intero in tre casi, ed è scritto qui perché è la
+        differenza che conta: nei conteggi che limitano le richieste ripetute, insieme a un messaggio
+        del modulo di contatto e insieme a una prenotazione.
       </li>
       <li>
         <strong>Cookie</strong>: nessuno sulle pagine pubbliche. Vedi il punto 7.
@@ -85,6 +94,19 @@ const aggiornata = 'agosto 2026';
       <li>
         Rispondere alle richieste di contatto e gestire gli appuntamenti (esecuzione di misure
         precontrattuali, art. 6.1.b GDPR).
+      </li>
+      <li>
+        Fare l'analisi gratuita che chiedi e mostrarti il referto (esecuzione del servizio richiesto,
+        art. 6.1.b).
+      </li>
+      <li>
+        Mandarti il referto via email, se lo chiedi (consenso, art. 6.1.a).
+      </li>
+      <li>
+        Ricontattarti per proporti come sistemare il sito, solo se accetti con una casella a parte
+        (consenso, art. 6.1.a). È facoltativo: il referto lo ricevi anche senza. Puoi ritirare i
+        consensi quando vuoi, scrivendo all'indirizzo qui sopra: quello che è stato fatto prima resta
+        valido.
       </li>
       <li>
         Garantire sicurezza e funzionamento del sito, compreso il limite agli invii ripetuti e il
@@ -103,9 +125,21 @@ const aggiornata = 'agosto 2026';
         gli adempimenti di legge. Puoi chiederne la cancellazione quando vuoi, scrivendo
         all'indirizzo qui sopra: la eseguo.
       </li>
+      {/* I termini di pulisciScadute (archivio.ts); 14 è KEEP in backup.ts e scripts/backup.mjs. */}
       <li>
-        <strong>Il conteggio degli invii</strong> si cancella da solo entro un giorno dalla fine
-        della finestra a cui si riferisce.
+        <strong>I referti dell'analisi</strong> si cancellano da soli 90 giorni dopo l'analisi, o
+        24 mesi dopo se hai accettato di essere ricontattato. Con il referto si cancellano l'email e i
+        consensi, e il link smette di funzionare. Se me lo chiedi, scrivendo all'indirizzo qui sopra,
+        cancello l'email e i consensi prima della scadenza: per il referto vale allora il termine di
+        90 giorni. Dopo una cancellazione l'email può restare per un po' nei backup del database,
+        finché non escono dagli ultimi 14 che il sito conserva, e negli avvisi che ho già ricevuto
+        (vedi il punto 5).
+      </li>
+      {/* pruneRateLimits (db.ts) gira solo dentro runBackup (backup.ts), non a scadenza. */}
+      <li>
+        <strong>I conteggi delle richieste</strong> valgono per la finestra a cui si riferiscono, al
+        massimo un giorno. Quelli scaduti da più di un giorno si cancellano quando avvio un backup dal
+        pannello del sito, non a una data fissa.
       </li>
       <li>
         <strong>Le statistiche di visita</strong> nascono già senza l'ultima parte dell'indirizzo IP:
@@ -122,6 +156,21 @@ const aggiornata = 'agosto 2026';
           'Le notifiche dei nuovi messaggi arrivano anche su Telegram: a Telegram vengono trasmessi nome, email, oggetto e la parte iniziale del messaggio.'
       } Non vengono venduti né ceduti per marketing, e non c'è nessuna profilazione pubblicitaria.
     </p>
+    <p>
+      Per misurare la velocità, l'analisi gratuita manda a Google (servizio PageSpeed Insights)
+      l'indirizzo della pagina analizzata, e Google la apre dai propri server. Di te non riceve altro,
+      né l'indirizzo IP né l'email: la richiesta parte dal server di questo sito, non dal tuo browser.
+      Il referto via email e, se accetti di essere ricontattato, l'avviso che ricevo io passano dallo
+      stesso servizio di posta delle notifiche.
+    </p>
+    {
+      avvisiTelegram && (
+        <p>
+          L'avviso di chi accetta di essere ricontattato mi arriva anche su Telegram: a Telegram vengono
+          trasmessi l'email, il nome del sito analizzato, il link al referto e l'esito dei controlli.
+        </p>
+      )
+    }
 
     <h2>6. I tuoi diritti</h2>
     <p>
