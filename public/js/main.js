@@ -790,15 +790,16 @@
         resta quello che ha digitato, che non va riscritto sotto il cursore. */
     let toccato = false;
 
-    const indirizzoPreventivo = () => {
+    const indirizzoPreventivo = (daCondividere) => {
       const attivo = cfgTypes.querySelector('.cfg-type.active');
       const pezzi = [chiave(attivo)];
       addons.forEach((a) => {
         if (a.checked) pezzi.push(chiaveAddon(a));
       });
       const u = new URL(window.location.href);
-      // L'id di un referto apre il referto: non viaggia nel link del preventivo.
-      u.searchParams.delete('analisi');
+      // L'id di un referto apre il referto: non viaggia nel link che si manda ad
+      // altri. Nella barra invece resta, o un ricaricamento perderebbe il testo.
+      if (daCondividere) u.searchParams.delete('analisi');
       u.hash = 'p=' + pezzi.join('+');
       return u.href;
     };
@@ -1137,9 +1138,9 @@
       };
 
       elLink.addEventListener('click', async () => {
-        const url = indirizzoPreventivo();
+        const url = indirizzoPreventivo(true);
         const en = document.documentElement.lang === 'en';
-        // L'indirizzo viene scritto comunque nella barra: se la copia non
+        // Il preventivo viene scritto comunque nella barra: se la copia non
         // riesce, quello che si vede è già il link giusto da prendere a mano.
         toccato = true;
         scriviIndirizzo();
@@ -1268,8 +1269,30 @@
      lavori, per esempio) e finisce oltre il nome e l’email: a caricamento
      finito si rimette a posto. */
   if (form.querySelector('[data-analisi]') && window.location.hash === '#contatti') {
-    window.addEventListener('load', () => document.getElementById('contatti')?.scrollIntoView({ behavior: 'instant' }), { once: true });
+    // Chi si è già mosso o sta già scrivendo non si sposta. La posizione non lo
+    // dice (l'ha già cambiata il salto del browser): lo dicono i gesti.
+    let mosso = false;
+    ['wheel', 'touchstart', 'keydown', 'mousedown'].forEach((evento) =>
+      window.addEventListener(evento, () => (mosso = true), { once: true, passive: true })
+    );
+    window.addEventListener('load', () => {
+      if (mosso || form.contains(document.activeElement)) return;
+      document.getElementById('contatti')?.scrollIntoView({ behavior: 'instant' });
+    }, { once: true });
   }
+
+  /* Il testo del referto segue la lingua del sito, ma solo finché è ancora il
+     nostro: quello che il visitatore ha ritoccato non si tocca. Le due versioni
+     arrivano dal server sui campi stessi. */
+  const traduciReferto = () => {
+    const en = document.documentElement.lang === 'en';
+    form.querySelectorAll('[data-analisi]').forEach((campo) => {
+      const { it, en: inglese } = campo.dataset;
+      if (campo.value === it || campo.value === inglese) campo.value = en ? inglese : it;
+    });
+  };
+  document.addEventListener('langchange', traduciReferto);
+  traduciReferto();
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();

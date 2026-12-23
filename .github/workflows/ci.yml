@@ -1593,6 +1593,7 @@ jobs:
 
           html=$(curl -s "$base/?analisi=$id")
           uguale 'il campo nascosto' 1 "$(quante 'name="analisi_id"' "$html")"
+          uguale 'il testo inglese' 1 "$(quante 'data-en="Fix the website prova.esempio.it"' "$html")"
           uguale "l'oggetto" 1 "$(quante 'value="Sistemare il sito prova.esempio.it"' "$html")"
           uguale 'il messaggio' 1 "$(quante '>Ho analizzato prova.esempio.it con il vostro strumento e vorrei sistemare i problemi trovati.</textarea>' "$html")"
           uguale 'il canonical resta la home' 1 "$(quante "rel=\"canonical\" href=\"$base/\"" "$html")"
@@ -1615,6 +1616,24 @@ jobs:
           uguale 'il lead resta, senza collegamento' '[]' "$(salvato scaduto@esempio.it)"
           uguale 'invio con un id inventato' 1 "$(invia inventato@esempio.it "$(printf 'x%.0s' {1..200})")"
           uguale 'il lead resta anche così' '[]' "$(salvato inventato@esempio.it)"
+
+          # L'host citato più volte, senza token di visita: è buono solo se l'analisi
+          # passata è quella di quel sito, cioè se contact.ts la porta all'antispam.
+          # Meno di 60 caratteri, così la ripetizione fra i due invii non conta.
+          altra=EEEEEEEEEEEEEEEEEEEEEE
+          sql "insert into site_analyses (id, chiave, host, referto) values ('$altra', 'https://altro.esempio.it', 'altro.esempio.it', '{\"host\":\"altro.esempio.it\",\"voci\":[]}')" > /dev/null
+          citato() {
+            curl -s -H "Origin: $base" -X POST "$base/api/contact" \
+              -F name=CI -F "email=$1" -F 'message=Vedi prova.esempio.it e www.prova.esempio.it' -F "analisi_id=$2" | grep -c '"ok":true'
+          }
+          esito() { sql "select status || ' ' || analysis_id from leads where email = '$1'"; }
+          sql "delete from rate_limits where rl_key like 'contact%'" > /dev/null
+          uguale 'invio che cita il sito analizzato' 1 "$(citato stesso@esempio.it "$id")"
+          uguale 'è un contatto buono' "new $id" "$(esito stesso@esempio.it)"
+          uguale 'lo stesso con l’analisi di un altro sito' 1 "$(citato diverso@esempio.it "$altra")"
+          uguale 'è spam' "spam $altra" "$(esito diverso@esempio.it)"
+          sql "delete from leads where email in ('stesso@esempio.it', 'diverso@esempio.it')" > /dev/null
+          sql "delete from site_analyses where id = '$altra'" > /dev/null
 
           sql "delete from rate_limits where rl_key like 'login%'" > /dev/null
           jar=/tmp/collegata.jar; rm -f $jar

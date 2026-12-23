@@ -84,6 +84,16 @@ export async function analisiCollegata(id: string): Promise<{ id: string; host: 
   }
 }
 
+/** Quali di questi referti ci sono ancora, in una sola query. */
+export async function refertiPresenti(ids: string[]): Promise<Set<string>> {
+  if (ids.length === 0) return new Set();
+  const righe = await query<{ id: string }>(
+    'SELECT id FROM site_analyses WHERE id = ANY($1::text[])',
+    [ids]
+  );
+  return new Set(righe.map((r) => r.id));
+}
+
 /** Il giorno è quello italiano, non quello del server: il tetto si azzera a mezzanotte qui. */
 export async function chiamatePsiOggi(): Promise<number> {
   const [riga] = await query<{ n: number }>(

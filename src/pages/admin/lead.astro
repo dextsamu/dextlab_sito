@@ -5,7 +5,7 @@ import { csrfToken } from '../../lib/auth.ts';
 import { recentLeads, leadStats, LEAD_STATUSES } from '../../lib/admin.ts';
 import { etichettaCampagna } from '../../lib/campagne.ts';
 import { dateTime } from '../../lib/format.ts';
-import { leggiAnalisi } from '../../lib/analisi/archivio.ts';
+import { refertiPresenti } from '../../lib/analisi/archivio.ts';
 
 const denied = guardAdmin(Astro);
 if (denied) return denied;
@@ -29,20 +29,9 @@ const quantoSpam = stats.byStatus.find((s) => s.status === 'spam')?.count ?? 0;
 
 // Se il referto di ogni lead collegato c'è ancora. Un database che non risponde
 // non vuol dire «scaduto»: in quel caso lo si dice.
-const referti = new Map(
-  await Promise.all(
-    [...new Set(leads.map((l) => l.analysis_id).filter(Boolean))].map(
-      async (id) =>
-        [
-          id,
-          await leggiAnalisi(id).then(
-            (a) => (a ? 'presente' : 'scaduto'),
-            () => 'non-letto'
-          ),
-        ] as const
-    )
-  )
-);
+const presenti = await refertiPresenti([
+  ...new Set(leads.map((l) => l.analysis_id).filter(Boolean)),
+]).catch(() => null);
 ---
 
 <AdminLayout current="leads" title="Lead" newLeads={stats.newCount}>
@@ -103,11 +92,11 @@ const referti = new Map(
               {lead.analysis_id && (
                 <>
                   <br />
-                  {referti.get(lead.analysis_id) === 'presente' ? (
+                  {presenti?.has(lead.analysis_id) ? (
                     <a href={`/analisi/${lead.analysis_id}`}>Analisi del sito</a>
                   ) : (
                     <span class="hint" style="margin:0">
-                      {referti.get(lead.analysis_id) === 'scaduto'
+                      {presenti
                         ? 'Analisi del sito: referto scaduto'
                         : 'Analisi del sito: non riesco a leggere il referto adesso'}
                     </span>

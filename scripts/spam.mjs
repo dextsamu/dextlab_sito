@@ -231,9 +231,53 @@ const VERI = [
     },
     ctx: { ...base, visitaValida: false, sitoAnalizzato: domainToASCII('caffèrossi.it') },
   },
+  // Il testo precompilato mandato così com'è non porta niente di chi lo scrive:
+  // che sia già arrivato dice solo che due persone hanno analizzato lo stesso sito.
+  ...[
+    ['italiano', 'Ho analizzato pizzeriarossi.it con il vostro strumento e vorrei sistemare i problemi trovati.'],
+    ['inglese', "I analysed pizzeriarossi.it with your tool and I'd like to fix the problems it found."],
+  ].map(([lingua, message]) => ({
+    nome: `precompilato in ${lingua} intatto, già arrivato, token di visita scaduto`,
+    campi: { name: 'Ugo Ferri', email: 'ugo@esempio.it', subject: 'Sito', message },
+    ctx: { ...base, ripetuto: true, visitaValida: false, sitoAnalizzato: 'pizzeriarossi.it' },
+  })),
+  {
+    nome: 'sito analizzato seguito da virgolette, puntini o una virgola senza spazio',
+    campi: {
+      name: 'Lea Riva',
+      email: 'lea@esempio.it',
+      subject: 'Sito',
+      message:
+        'Il sito “pizzeriarossi.it” e anche ‘www.pizzeriarossi.it’… cioè https://pizzeriarossi.it,che va rifatto.',
+    },
+    ctx: { ...base, visitaValida: false, sitoAnalizzato: 'pizzeriarossi.it' },
+  },
 ];
 
 const FINTI = [
+  {
+    // Basta una parola in più e non è più il nostro testo: la ripetizione pesa.
+    nome: 'precompilato con testo aggiunto, già arrivato',
+    campi: {
+      name: 'Promo',
+      email: 'p@esempio.example',
+      subject: 'Sito',
+      message:
+        'Ho analizzato pizzeriarossi.it con il vostro strumento e vorrei sistemare i problemi trovati. Offriamo pacchetti.',
+    },
+    ctx: { ...base, ripetuto: true, visitaValida: false, sitoAnalizzato: 'pizzeriarossi.it' },
+  },
+  {
+    nome: 'sito analizzato, virgola e poi un nome utente di un altro dominio',
+    campi: {
+      name: 'Agency',
+      email: 'a@esempio.example',
+      subject: 'SEO',
+      message:
+        'Visit https://pizzeriarossi.it,x@altro.example and https://pizzeriarossi.it…altro.example now.',
+    },
+    ctx: { ...base, visitaValida: false, sitoAnalizzato: 'pizzeriarossi.it' },
+  },
   {
     // L'esenzione vale per il sito analizzato e basta: un dominio che lo imita
     // o un indirizzo che lo usa come nome utente restano link.

@@ -37,6 +37,7 @@
 import { domainToUnicode } from 'node:url';
 import { signPayload, verifyPayload } from './crypto.ts';
 import { appSecret } from './env.ts';
+import { precompilato } from './analisi/precompilato.ts';
 
 /**
  * La marca temporale da mettere nel modulo, firmata.
@@ -327,11 +328,25 @@ function senzaSitoAnalizzato(testo: string, sito = ''): string {
   return testo.replace(
     new RegExp(
       `(?<![@\\p{L}\\p{N}_.-])(?:https?://)?(?:www\\.)?(?:${forme})(?::\\d+)?` +
-        `(?:[/?#]\\S*|(?=[.,;:!?)\\]}>"'»]*(?:\\s|$)))`,
+        // Dopo l'host: un percorso, oppure la punteggiatura che chiude. La virgola
+        // vale anche senza spazio, ma non se quello che segue è «…@altrodominio».
+        `(?:[/?#]\\S*|(?=[.;:!?)\\]}>"'»”’…]*(?:\\s|$|,(?![^\\s/?#]*@))))`,
       'giu'
     ),
     ' '
   );
+}
+
+/**
+ * Il messaggio è il nostro precompilato per quel sito, senza una parola in più.
+ * Non porta niente di chi lo manda, e due persone possono analizzare lo stesso
+ * sito: che sia già arrivato non è la firma di un bot.
+ */
+function testoNostro(messaggio: string, sito = ''): boolean {
+  if (sito === '') return false;
+  const { it, en } = precompilato(sito);
+  const testo = messaggio.trim();
+  return testo === it.messaggio || testo === en.messaggio;
 }
 
 /**
@@ -411,7 +426,7 @@ export function valutaContatto(
     motivi.push('un indirizzo web nel messaggio');
   }
 
-  if (ctx.ripetuto) {
+  if (ctx.ripetuto && !testoNostro(campi.message, ctx.sitoAnalizzato)) {
     punti += 2;
     motivi.push('lo stesso messaggio è già arrivato di recente');
   }
