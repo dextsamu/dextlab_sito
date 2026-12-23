@@ -1573,6 +1573,65 @@ jobs:
           sql "delete from visits where path like '/analisi%' or referer like '%/analisi/referto' or referer like '%analisi=referto'" > /dev/null
           exit $fail
 
+      # «Sistemiamolo insieme» del referto: il modulo precompilato e il lead legato
+      # all'analisi. Il resto conta quanto il caso buono: un id sbagliato, scaduto
+      # o inventato lascia la pagina di sempre e non fa perdere il messaggio.
+      - name: Il modulo contatti si collega all'analisi
+        run: |
+          fail=0
+          base=http://127.0.0.1:4321
+          sql() { PGPASSWORD=dext_ci psql -h 127.0.0.1 -U dext -d dext -tAc "$1"; }
+          uguale() {
+            if [ "$2" = "$3" ]; then echo "  ok    $1"
+            else echo "::error::$1: '$3', atteso '$2'"; fail=1; fi
+          }
+          quante() { grep -oF -- "$1" <<<"$2" | wc -l | tr -d ' '; }
+          inizio=$(sql "select now()")
+
+          id=AAAAAAAAAAAAAAAAAAAAAA
+          sql "insert into site_analyses (id, chiave, host, referto) values ('$id', 'https://prova.esempio.it', 'prova.esempio.it', '{\"host\":\"prova.esempio.it\",\"voci\":[]}')" > /dev/null
+
+          html=$(curl -s "$base/?analisi=$id")
+          uguale 'il campo nascosto' 1 "$(quante 'name="analisi_id"' "$html")"
+          uguale "l'oggetto" 1 "$(quante 'value="Sistemare il sito prova.esempio.it"' "$html")"
+          uguale 'il messaggio' 1 "$(quante '>Ho analizzato prova.esempio.it con il vostro strumento e vorrei sistemare i problemi trovati.</textarea>' "$html")"
+          uguale 'il canonical resta la home' 1 "$(quante "rel=\"canonical\" href=\"$base/\"" "$html")"
+          uguale 'nessuna copia in cache' 1 "$(curl -s -D - -o /dev/null "$base/?analisi=$id" | tr -d '\r' | grep -ciE '^cache-control: private, no-store$')"
+          for q in zzz BBBBBBBBBBBBBBBBBBBBBB '' "zzz&analisi=$id"; do
+            html=$(curl -s "$base/?analisi=$q")
+            uguale "?analisi=$q: nessun campo" 0 "$(quante 'name="analisi_id"' "$html")"
+            uguale "?analisi=$q: nessun testo" 0 "$(quante 'Ho analizzato' "$html")"
+          done
+
+          sql "delete from rate_limits where rl_key like 'contact%'" > /dev/null
+          invia() {
+            curl -s -H "Origin: $base" -X POST "$base/api/contact" \
+              -F name=CI -F "email=$1" -F 'message=Prova dal referto.' -F "analisi_id=$2" | grep -c '"ok":true'
+          }
+          salvato() { sql "select coalesce(string_agg('[' || analysis_id || ']', ''), '-') from leads where email = '$1'"; }
+          uguale 'invio dal referto' 1 "$(invia referto@esempio.it "$id")"
+          uguale 'il lead è collegato' "[$id]" "$(salvato referto@esempio.it)"
+          uguale 'invio con un referto scaduto' 1 "$(invia scaduto@esempio.it BBBBBBBBBBBBBBBBBBBBBB)"
+          uguale 'il lead resta, senza collegamento' '[]' "$(salvato scaduto@esempio.it)"
+          uguale 'invio con un id inventato' 1 "$(invia inventato@esempio.it "$(printf 'x%.0s' {1..200})")"
+          uguale 'il lead resta anche così' '[]' "$(salvato inventato@esempio.it)"
+
+          sql "delete from rate_limits where rl_key like 'login%'" > /dev/null
+          jar=/tmp/collegata.jar; rm -f $jar
+          csrf=$(curl -s -c $jar $base/admin | grep -oE '[a-f0-9]{64}' | head -1)
+          curl -s -b $jar -c $jar -o /dev/null -H "Origin: $base" -X POST $base/admin \
+            -d "csrf=$csrf&username=ci_admin&password=password-ci-molto-lunga"
+          pannello=$(curl -s -b $jar $base/admin/lead)
+          uguale 'il pannello porta al referto' 1 "$(quante "href=\"/analisi/$id\"" "$pannello")"
+          sql "delete from site_analyses where id = '$id'" > /dev/null
+          pannello=$(curl -s -b $jar $base/admin/lead)
+          uguale 'e dice quando è scaduto' 1 "$(quante 'Analisi del sito: referto scaduto' "$pannello")"
+
+          sql "delete from leads where email in ('referto@esempio.it', 'scaduto@esempio.it', 'inventato@esempio.it')" > /dev/null
+          sql "delete from rate_limits where rl_key like 'contact%' or rl_key like 'login%'" > /dev/null
+          sql "delete from visits where created_at >= '$inizio'" > /dev/null
+          exit $fail
+
       # I due consensi sono una promessa scritta nell'informativa: senza il primo non
       # si registra niente, il secondo non si deduce mai dal primo, e l'email di un
       # visitatore non ne copre un'altra né fa capire che c'era. Qui la posta è spenta,

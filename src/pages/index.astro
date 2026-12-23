@@ -6,6 +6,7 @@
  */
 import Landing from '../components/Landing.astro';
 import Manutenzione from '../components/Manutenzione.astro';
+import { analisiCollegata } from '../lib/analisi/archivio.ts';
 
 const showMaintenance = Astro.locals.maintenanceActive && !Astro.locals.previewActive;
 
@@ -13,6 +14,14 @@ if (showMaintenance) {
   Astro.response.status = 503;
   Astro.response.headers.set('Retry-After', '7200');
 }
+
+// «Sistemiamolo insieme» del referto porta qui con ?analisi=<id>. Il database si
+// legge solo se l'id ha la forma giusta, e senza un referto la pagina è la solita.
+const analisi = showMaintenance
+  ? null
+  : await analisiCollegata(Astro.url.searchParams.get('analisi') ?? '');
+// La pagina precompilata è di chi ha il link: nessuna cache la conserva.
+if (analisi) Astro.response.headers.set('Cache-Control', 'private, no-store');
 ---
 
-{showMaintenance ? <Manutenzione /> : <Landing />}
+{showMaintenance ? <Manutenzione /> : <Landing analisi={analisi ?? undefined} />}

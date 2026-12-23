@@ -25,6 +25,13 @@ import { siteUrl } from '../lib/env.ts';
 import { versioned } from '../lib/assets.ts';
 import { datiLocali, attivitaJsonLd, faqJsonLd, graficoJsonLd } from '../lib/seo.ts';
 
+interface Props {
+  /** Il referto da cui arriva il visitatore, se ce n'è uno. */
+  analisi?: { id: string; host: string };
+}
+
+const { analisi } = Astro.props;
+
 // Le impostazioni sono già state caricate dal middleware: si riusano invece di
 // interrogare di nuovo il database.
 const content = await getLandingContent(Astro.locals.settings);
@@ -90,6 +97,9 @@ const structuredData = graficoJsonLd([
     name="keywords"
     content="realizzazione siti web, sviluppo web app, e-commerce, consulenza informatica, sviluppo software, Italia"
   />
+  {/* L'indirizzo porta l'id del referto, che non deve arrivare ad altri siti.
+      Vedi la stessa riga in Referto.astro. */}
+  {analisi && <meta slot="head" name="referrer" content="same-origin" />}
 
   <Chrome />
   {/* La voce «Recensioni» nel menu esiste solo se la sezione esiste: un'ancora
@@ -122,6 +132,7 @@ const structuredData = graficoJsonLd([
     zone={locali.zone}
     visitToken={Astro.locals.visitToken}
     tipoIniziale={content.types[0] ? chiaveListino(content.types[0].label) : ''}
+    analisi={analisi}
   />
   <Footer mostraDpo={mostraDpo} mostraLavori={content.works.length > 0} />
   <ChatWidget whatsappHref={content.whatsappLink} />

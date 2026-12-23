@@ -797,6 +797,8 @@
         if (a.checked) pezzi.push(chiaveAddon(a));
       });
       const u = new URL(window.location.href);
+      // L'id di un referto apre il referto: non viaggia nel link del preventivo.
+      u.searchParams.delete('analisi');
       u.hash = 'p=' + pezzi.join('+');
       return u.href;
     };
@@ -937,7 +939,10 @@
     elCta.addEventListener('click', () => {
       const msgField = document.getElementById('message');
       const subj = document.getElementById('subject');
-      if (msgField && elCta.dataset.msg) {
+      /* Il testo di chi arriva dal referto resta: le scelte del configuratore
+         viaggiano comunque come campi del modulo. */
+      const daReferto = msgField?.dataset.analisi !== undefined && msgField.value !== '';
+      if (msgField && elCta.dataset.msg && !daReferto) {
         msgField.value = elCta.dataset.msg;
         msgField.dataset.cfgPrefill = '1';
         if (subj) {
@@ -956,7 +961,7 @@
          resta null, perché compute() esce prima di calcolarla: leggerlo qui era
          un errore in attesa del primo clic. Si conferma quello che è appena
          successo davvero, cioè che la richiesta è finita nel modulo. */
-      const testo = mostrati
+      const testo = mostrati && !daReferto
         ? en
           ? `> quote of ${fmt(mostrati.min)}–${fmt(mostrati.max)} copied into the form below`
           : `> preventivo di ${fmt(mostrati.min)}–${fmt(mostrati.max)} copiato nel form qui sotto`
@@ -1258,6 +1263,14 @@
 
   if (!form || !status || !btn) return;
 
+  /* Chi arriva dal referto deve trovare il modulo davanti. Il salto del browser a
+     #contatti parte mentre la pagina si sta ancora accorciando (le schede dei
+     lavori, per esempio) e finisce oltre il nome e l’email: a caricamento
+     finito si rimette a posto. */
+  if (form.querySelector('[data-analisi]') && window.location.hash === '#contatti') {
+    window.addEventListener('load', () => document.getElementById('contatti')?.scrollIntoView({ behavior: 'instant' }), { once: true });
+  }
+
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     status.textContent = '';
@@ -1294,6 +1307,12 @@
       if (res.ok && data.ok) {
         status.textContent = data.message || 'Messaggio inviato! Ti rispondo entro 24 ore.';
         status.classList.add('ok');
+        // reset() riporta i campi al valore di partenza: il testo del referto
+        // ricomparirebbe come se il messaggio non fosse partito.
+        form.querySelectorAll('[data-analisi]').forEach((campo) => {
+          campo.defaultValue = '';
+          delete campo.dataset.analisi;
+        });
         form.reset();
         // La spunta è una conferma, non un progresso: appare a cose fatte e se
         // ne va. Il testo di stato resta, perché è quello che si legge.

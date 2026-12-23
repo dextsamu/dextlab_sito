@@ -66,6 +66,24 @@ export async function leggiAnalisi(id: string): Promise<{
   };
 }
 
+/**
+ * L'analisi a cui legare un contatto: `null` se l'id non vale, se il referto non
+ * c'è più o se il database non risponde. Qui l'errore si ferma, perché per il
+ * modulo contatti un referto che non si legge non deve costare il messaggio. Di
+ * chi ha chiesto il referto non esce niente.
+ */
+export async function analisiCollegata(id: string): Promise<{ id: string; host: string } | null> {
+  try {
+    const analisi = await leggiAnalisi(id);
+    if (!analisi) return null;
+    const host: unknown = analisi.referto?.host;
+    return { id, host: typeof host === 'string' ? host : '' };
+  } catch (err) {
+    console.error('[analisi] referto non letto per il contatto:', (err as Error).message);
+    return null;
+  }
+}
+
 /** Il giorno è quello italiano, non quello del server: il tetto si azzera a mezzanotte qui. */
 export async function chiamatePsiOggi(): Promise<number> {
   const [riga] = await query<{ n: number }>(

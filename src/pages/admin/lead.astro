@@ -5,6 +5,7 @@ import { csrfToken } from '../../lib/auth.ts';
 import { recentLeads, leadStats, LEAD_STATUSES } from '../../lib/admin.ts';
 import { etichettaCampagna } from '../../lib/campagne.ts';
 import { dateTime } from '../../lib/format.ts';
+import { leggiAnalisi } from '../../lib/analisi/archivio.ts';
 
 const denied = guardAdmin(Astro);
 if (denied) return denied;
@@ -25,6 +26,23 @@ const csrf = csrfToken(Astro.cookies);
 const soloSpam = Astro.url.searchParams.get('stato') === 'spam';
 const [leads, stats] = await Promise.all([recentLeads(300, soloSpam), leadStats()]);
 const quantoSpam = stats.byStatus.find((s) => s.status === 'spam')?.count ?? 0;
+
+// Se il referto di ogni lead collegato c'è ancora. Un database che non risponde
+// non vuol dire «scaduto»: in quel caso lo si dice.
+const referti = new Map(
+  await Promise.all(
+    [...new Set(leads.map((l) => l.analysis_id).filter(Boolean))].map(
+      async (id) =>
+        [
+          id,
+          await leggiAnalisi(id).then(
+            (a) => (a ? 'presente' : 'scaduto'),
+            () => 'non-letto'
+          ),
+        ] as const
+    )
+  )
+);
 ---
 
 <AdminLayout current="leads" title="Lead" newLeads={stats.newCount}>
@@ -82,6 +100,20 @@ const quantoSpam = stats.byStatus.find((s) => s.status === 'spam')?.count ?? 0;
                   {line}
                 </>
               ))}
+              {lead.analysis_id && (
+                <>
+                  <br />
+                  {referti.get(lead.analysis_id) === 'presente' ? (
+                    <a href={`/analisi/${lead.analysis_id}`}>Analisi del sito</a>
+                  ) : (
+                    <span class="hint" style="margin:0">
+                      {referti.get(lead.analysis_id) === 'scaduto'
+                        ? 'Analisi del sito: referto scaduto'
+                        : 'Analisi del sito: non riesco a leggere il referto adesso'}
+                    </span>
+                  )}
+                </>
+              )}
             </td>
             {/* Da dove arriva questo contatto. «Diretto» non è un buco nei dati:
                 è indirizzo scritto a mano, segnalibro o un link senza

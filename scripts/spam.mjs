@@ -20,6 +20,7 @@
  *   npm run spam              elenca i verdetti
  *   npm run spam -- --verifica esce con 1 se un verdetto non è quello atteso
  */
+import { domainToASCII } from 'node:url';
 import { valutaContatto, SOGLIA } from '../src/lib/spam.ts';
 
 const base = {
@@ -190,9 +191,62 @@ const VERI = [
     },
     ctx: base,
   },
+  // --- Chi arriva dal referto: oggetto e messaggio glieli scriviamo noi, con
+  // dentro l'indirizzo del sito analizzato. Quell'indirizzo non deve pesare.
+  {
+    nome: "messaggio da un'analisi, con l'indirizzo del sito incollato e token di visita scaduto",
+    campi: {
+      name: 'Rosa Amato',
+      email: 'rosa@esempio.it',
+      subject: 'Sistemare il sito pizzeriarossi.it',
+      message:
+        'Ho analizzato pizzeriarossi.it con il vostro strumento e vorrei sistemare i problemi trovati. Il sito è https://www.pizzeriarossi.it/menu',
+    },
+    ctx: { ...base, visitaValida: false, sitoAnalizzato: 'pizzeriarossi.it' },
+  },
+  {
+    // Il testo precompilato è uguale per chiunque analizzi lo stesso sito: il
+    // titolare e un suo collaboratore che lo mandano senza toccarlo risultano
+    // una ripetizione.
+    nome: 'testo precompilato intatto, già mandato da un collega',
+    campi: {
+      name: 'Ugo Ferri',
+      email: 'ugo@esempio.it',
+      subject: 'Sistemare il sito pizzeriarossi.it',
+      message:
+        'Ho analizzato pizzeriarossi.it con il vostro strumento e vorrei sistemare i problemi trovati.',
+    },
+    ctx: { ...base, ripetuto: true, sitoAnalizzato: 'pizzeriarossi.it' },
+  },
+  {
+    // Il database tiene l'host in punycode, la persona lo legge e lo scrive con
+    // l'accento.
+    nome: "sito analizzato con l'accento nel dominio",
+    campi: {
+      name: 'Ines Villa',
+      email: 'ines@esempio.it',
+      subject: 'Sistemare il sito caffèrossi.it',
+      message:
+        'Ho analizzato caffèrossi.it con il vostro strumento e vorrei sistemare i problemi trovati. Ecco: www.caffèrossi.it',
+    },
+    ctx: { ...base, visitaValida: false, sitoAnalizzato: domainToASCII('caffèrossi.it') },
+  },
 ];
 
 const FINTI = [
+  {
+    // L'esenzione vale per il sito analizzato e basta: un dominio che lo imita
+    // o un indirizzo che lo usa come nome utente restano link.
+    nome: "un'analisi non copre gli indirizzi che imitano il sito analizzato",
+    campi: {
+      name: 'Agency',
+      email: 'a@esempio.example',
+      subject: 'SEO',
+      message:
+        'Visit https://pizzeriarossi.it.offerte.example/x and https://pizzeriarossi.it:x@altro.example now.',
+    },
+    ctx: { ...base, visitaValida: false, sitoAnalizzato: 'pizzeriarossi.it' },
+  },
   {
     nome: 'campo trappola compilato',
     campi: { name: 'Bot', email: 'b@b.com', subject: 'Hi', message: 'Nice site' },

@@ -34,6 +34,7 @@
  * provare su una tabella di esempi senza avere un server — vedi npm run spam.
  */
 
+import { domainToUnicode } from 'node:url';
 import { signPayload, verifyPayload } from './crypto.ts';
 import { appSecret } from './env.ts';
 
@@ -113,6 +114,14 @@ export interface Contesto {
    * Vuoto è ammesso: le due regole si spengono, e nient'altro cambia.
    */
   dominioSito: string;
+  /**
+   * L'host del sito che il visitatore ha appena analizzato con il nostro
+   * strumento. Oggetto e messaggio glieli precompiliamo noi con quel nome dentro:
+   * contarlo come «link a un altro sito» significherebbe punire chi usa il testo
+   * che gli abbiamo scritto. Lo passa il chiamante solo per un'analisi che
+   * esiste davvero.
+   */
+  sitoAnalizzato?: string;
 }
 
 export interface Esito {
@@ -300,6 +309,32 @@ function contaLink(testo: string, dominioSito = ''): number {
 }
 
 /**
+ * Il testo senza le menzioni del sito analizzato: nudo, con schema, «www.» o un
+ * percorso, in punycode o con gli accenti.
+ *
+ * Il confronto è sull'host INTERO, non sul suo inizio: `sito.it.truffa.example`,
+ * `vecchio.sito.it` e `sito.it:x@truffa.example` restano link. E si toglie dal
+ * testo invece che dall'elenco dei trovati, perché la ricerca dei domini nudi di
+ * `bottega.sito.it` vede solo `sito.it`.
+ */
+function senzaSitoAnalizzato(testo: string, sito = ''): string {
+  const host = sito.toLowerCase().replace(/^www\./, '');
+  if (host === '') return testo;
+  const forme = [host, domainToUnicode(host)]
+    .filter(Boolean)
+    .map((h) => h.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .join('|');
+  return testo.replace(
+    new RegExp(
+      `(?<![@\\p{L}\\p{N}_.-])(?:https?://)?(?:www\\.)?(?:${forme})(?::\\d+)?` +
+        `(?:[/?#]\\S*|(?=[.,;:!?)\\]}>"'»]*(?:\\s|$)))`,
+      'giu'
+    ),
+    ' '
+  );
+}
+
+/**
  * Il mittente scrive da un dominio che IMITA il nostro.
  *
  * `domains@search-dextlab.it` non è un errore di battitura: è un dominio
@@ -332,7 +367,12 @@ export function valutaContatto(
   let punti = 0;
   let certo = false;
 
-  const tutto = `${campi.name}\n${campi.subject}\n${campi.message}`;
+  /* Il sito analizzato esce dal testo una volta sola, qui: non pesa fra i link e
+     un dominio in un altro alfabeto, scritto da noi nel precompilato, non diventa
+     una certezza di spam. */
+  const messaggio = senzaSitoAnalizzato(campi.message, ctx.sitoAnalizzato);
+  const oggetto = senzaSitoAnalizzato(campi.subject, ctx.sitoAnalizzato);
+  const tutto = `${campi.name}\n${oggetto}\n${messaggio}`;
   /* Normalizzato una volta qui: il tipo lo pretende, ma questo file è chiamato
      anche da script senza tipi (il banco di prova) e la sua prima riga di
      documentazione promette che nessun errore qui dentro può impedire il
@@ -362,7 +402,7 @@ export function valutaContatto(
   }
 
   // ---- Indizi --------------------------------------------------------------
-  const link = contaLink(campi.message, dominio);
+  const link = contaLink(messaggio, dominio);
   if (link >= 2) {
     punti += 2;
     motivi.push(`${link} indirizzi web nel messaggio`);

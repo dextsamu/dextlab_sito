@@ -239,6 +239,8 @@ export interface LeadRow {
   camp_name: string;
   /** Pagina da cui è partito il contatto. */
   pagina: string;
+  /** Il referto da cui è arrivato; vuoto se non viene dall'analisi del sito. */
+  analysis_id: string;
 }
 
 /*

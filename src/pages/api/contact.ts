@@ -21,6 +21,7 @@ import {
 } from '../../lib/db.ts';
 import { valutaContatto, secondiDaMarca, type Esito } from '../../lib/spam.ts';
 import { siteUrl } from '../../lib/env.ts';
+import { analisiCollegata } from '../../lib/analisi/archivio.ts';
 import { mailConfig, sendLeadMails, isMailUsable, type LeadMessage } from '../../lib/mail.ts';
 import { telegramConfig, notifyLead } from '../../lib/telegram.ts';
 import { chiaveListino, formatWeeks } from '../../lib/content.ts';
@@ -183,6 +184,10 @@ export const POST: APIRoute = async ({ request, locals }) => {
 
   const lead: LeadMessage = { name, email, subject, message: messaggioCompleto, ip };
 
+  // Arriva dal referto: `null` in tutti i casi in cui non si può collegare, e il
+  // contatto va avanti come qualsiasi altro.
+  const analisi = await analisiCollegata(field('analisi_id'));
+
   /*
     Spam o no. La decisione riguarda SOLO la notifica: il lead viene salvato in
     ogni caso, con stato «spam» invece di «nuovo», e dal pannello si può rimettere
@@ -214,6 +219,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
       // imita (domains@search-dextlab.it). Da siteUrl() e non scritto a mano,
       // così in CI vale l'host della CI e non quello di produzione.
       dominioSito: dominioDelSito(),
+      sitoAnalizzato: analisi?.host,
     }
     );
   } catch (err) {
@@ -235,8 +241,8 @@ export const POST: APIRoute = async ({ request, locals }) => {
   try {
     await query(
       `INSERT INTO leads (name, email, subject, message, source, ip, status,
-                          camp_source, camp_medium, camp_name, pagina)
-       VALUES ($1, $2, $3, $4, 'form', $5, $6, $7, $8, $9, $10)`,
+                          camp_source, camp_medium, camp_name, pagina, analysis_id)
+       VALUES ($1, $2, $3, $4, 'form', $5, $6, $7, $8, $9, $10, $11)`,
       [
         name,
         email,
@@ -254,6 +260,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
         origine.camp_medium,
         origine.camp_name,
         origine.pagina,
+        analisi?.id ?? '',
       ]
     );
     leadSaved = true;

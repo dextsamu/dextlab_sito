@@ -1,4 +1,5 @@
 ---
+import { domainToUnicode } from 'node:url';
 import { marcaOra } from '../lib/spam.ts';
 
 interface Props {
@@ -17,6 +18,8 @@ interface Props {
    * questo, ed è vero, perché senza JavaScript la scelta non si cambia.
    */
   tipoIniziale?: string;
+  /** Il referto da cui arriva il visitatore: precompila oggetto e messaggio. */
+  analisi?: { id: string; host: string };
 }
 
 const {
@@ -26,7 +29,20 @@ const {
   zone = [],
   visitToken = null,
   tipoIniziale = '',
+  analisi,
 } = Astro.props;
+
+/*
+  Il testo di partenza per chi arriva dal referto. Resta modificabile;
+  data-analisi dice a main.js di non scriverci sopra. L'host è scritto come nel
+  referto, con gli accenti, e tagliato ai limiti di /api/contact.
+*/
+const sito = analisi?.host ? domainToUnicode(analisi.host) || analisi.host : '';
+const oggetto = sito ? `Sistemare il sito ${sito}`.slice(0, 190) : undefined;
+const messaggio = sito
+  ? `Ho analizzato ${sito} con il vostro strumento e vorrei sistemare i problemi trovati.`.slice(0, 5000)
+  : undefined;
+const precompilato = sito ? '' : undefined;
 
 /*
   Con l'agenda accesa il pulsante resta dentro il sito: il link a Calendly
@@ -108,11 +124,11 @@ const marcaTempo = marcaOra();
         <label for="email">Email</label>
       </div>
       <div class="field">
-        <input type="text" id="subject" name="subject" placeholder=" " />
+        <input type="text" id="subject" name="subject" placeholder=" " value={oggetto} data-analisi={precompilato} />
         <label for="subject">Oggetto</label>
       </div>
       <div class="field">
-        <textarea id="message" name="message" rows="4" required placeholder=" "></textarea>
+        <textarea id="message" name="message" rows="4" required placeholder=" " data-analisi={precompilato}>{messaggio}</textarea>
         <label for="message">Il tuo messaggio</label>
       </div>
       <input
@@ -170,6 +186,7 @@ const marcaTempo = marcaOra();
         contatto viene salvato sempre.
       */}
       <input type="hidden" name="t" value={marcaTempo} />
+      {analisi && <input type="hidden" name="analisi_id" value={analisi.id} />}
       {/*
         DUE etichette, entrambe rese dal server, e il JavaScript non scrive testo
         da nessuna parte: cambia solo una classe.
