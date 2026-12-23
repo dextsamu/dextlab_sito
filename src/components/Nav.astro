@@ -6,10 +6,9 @@ interface Props {
   /** Falso quando non ci sono recensioni vere: la voce di menu sparisce con la sezione. */
   mostraRecensioni?: boolean;
   /**
-   * Vero quando la pagina del servizio protezione dati è pubblicata. È l'unica
-   * voce del menu che porta fuori dalla home, quindi esiste solo se la pagina
-   * esiste: le altre sono ancore, e un'ancora rotta si nota subito — un link a
-   * una pagina 404 no.
+   * Vero quando la pagina del servizio protezione dati è pubblicata. Porta fuori
+   * dalla home, quindi esiste solo se la pagina esiste: un'ancora rotta si nota
+   * subito, un link a una pagina 404 no. /analisi invece c'è sempre.
    */
   mostraDpo?: boolean;
 }
@@ -28,6 +27,7 @@ const { mostraRecensioni = true, mostraDpo = false, mostraLavori = false } = Ast
       <a href="#perche">Perché me</a>
       {mostraRecensioni && <a href="#recensioni">Recensioni</a>}
       {mostraDpo && <a href="/gdpr">Protezione dati</a>}
+      <a href="/analisi">Analisi gratuita</a>
       <span class="lang-switch" role="group" aria-label="Lingua">
         <button type="button" class="lang-btn active" data-lang="it">IT</button>
         <button type="button" class="lang-btn" data-lang="en">EN</button>

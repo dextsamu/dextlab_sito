@@ -134,5 +134,36 @@ const { mostraDpo = false } = Astro.props;
       Non sai quale ti serve? Il configuratore te lo chiarisce in due minuti.
       <a href="#preventivo">Chiedi un preventivo <span aria-hidden="true">→</span></a>
     </p>
+
+    {/*
+      Per chi un sito ce l'ha già. È un GET senza JavaScript: /analisi trova
+      l'indirizzo in ?url= e parte da sola. Il campo ha gli attributi di quello di
+      /analisi (lo controlla la CI): con type="url" il browser rifiuterebbe
+      «miosito.it». Il pulsante non è pieno perché nella pagina quello pieno
+      chiede il preventivo, e questo non deve fargli concorrenza.
+    */}
+    <form class="sv-analisi an-pannello reveal" action="/analisi" method="GET" aria-labelledby="sv-analisi-titolo">
+      <div class="sv-analisi-testo">
+        <h3 id="sv-analisi-titolo">Il tuo sito ha già qualche anno?</h3>
+        <p>Scopri in un minuto cosa non va: velocità, Google, sicurezza e privacy.</p>
+      </div>
+      <div class="field">
+        <input
+          type="text"
+          id="sv-analisi-url"
+          name="url"
+          required
+          inputmode="url"
+          autocomplete="url"
+          autocapitalize="off"
+          autocorrect="off"
+          spellcheck="false"
+          enterkeyhint="go"
+          placeholder=" "
+        />
+        <label for="sv-analisi-url">Il tuo sito, es. miosito.it</label>
+      </div>
+      <button type="submit" class="btn btn-ghost">Analizza</button>
+    </form>
   </div>
 </section>

@@ -1573,6 +1573,33 @@ jobs:
           sql "delete from visits where path like '/analisi%' or referer like '%/analisi/referto' or referer like '%analisi=referto'" > /dev/null
           exit $fail
 
+      # I due ingressi dalla home. Il modulo è un GET senza JavaScript: se cambiasse
+      # indirizzo, metodo o nome del campo porterebbe a /analisi vuota, senza errori.
+      # Il campo resta uguale a quello di /analisi: con type="url" il browser
+      # rifiuterebbe «miosito.it» scritto senza https://.
+      - name: La home porta all'analisi
+        run: |
+          fail=0
+          base=http://127.0.0.1:4321
+          uguale() {
+            if [ "$2" = "$3" ]; then echo "  ok    $1"
+            else echo "::error::$1: '$3', atteso '$2'"; fail=1; fi
+          }
+          quante() { grep -oE -- "$1" <<<"$2" | wc -l | tr -d ' '; }
+          # Il tag del campo su una riga, senza ciò che è giusto che cambi da pagina a pagina.
+          campo() {
+            tr '\n' ' ' <<<"$1" | grep -oE '<input[^>]*name="url"[^>]*>' \
+              | sed -E 's/ (id|value|aria-describedby)(="[^"]*")?//g'
+          }
+
+          home=$(curl -s "$base/")
+          uguale 'il modulo' 1 "$(quante '<form[^>]*action="/analisi"[^>]*method="GET"' "$home")"
+          uguale 'le voci nel menu e in fondo alla pagina' 2 "$(quante '<a href="/analisi"[^>]*>Analisi gratuita</a>' "$home")"
+          uguale 'il campo è quello di /analisi' "$(campo "$(curl -s "$base/analisi")")" "$(campo "$home")"
+          uguale "l'indirizzo arriva scritto nel modulo" 1 \
+            "$(quante '<input[^>]*value="miosito.it"' "$(curl -s "$base/analisi?url=miosito.it")")"
+          exit $fail
+
       # «Sistemiamolo insieme» del referto: il modulo precompilato e il lead legato
       # all'analisi. Il resto conta quanto il caso buono: un id sbagliato, scaduto
       # o inventato lascia la pagina di sempre e non fa perdere il messaggio.

@@ -767,6 +767,24 @@ h1,h2,h3{font-family:'Space Grotesk',sans-serif;font-weight:600;line-height:1.1;
   .service-grid .card::before{top:24px;right:24px}
 }
 
+/* L'ingresso all'analisi: il pannello è quello di /analisi (.an-pannello). */
+.sv-analisi{display:grid;gap:16px;margin-top:28px;align-items:center}
+.sv-analisi h3{font-size:1.5rem;letter-spacing:-.025em;margin-bottom:8px}
+.sv-analisi p{color:var(--muted);font-size:.96rem}
+.sv-analisi .field input,.sv-analisi .btn{min-height:58px}
+.sv-analisi .btn{border-color:var(--border-2)}
+/* A 320px l’etichetta inglese andrebbe a capo sopra il bordo del campo. */
+@media(max-width:360px){.sv-analisi .field label{font-size:.9rem}}
+.sv-analisi .btn:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
+@media(min-width:560px){
+  .sv-analisi{grid-template-columns:1fr auto}
+  .sv-analisi-testo{grid-column:1/-1}
+}
+@media(min-width:900px){
+  .sv-analisi{grid-template-columns:minmax(0,1fr) 320px auto}
+  .sv-analisi-testo{grid-column:auto;padding-right:16px}
+}
+
 /* ---------- showcase mockups ---------- */
 /* Riquadro del codice vero. Niente colorazione della sintassi: servirebbe una
    libreria per fare bella figura su venti righe, e una riga evidenziata dice
@@ -1668,6 +1686,9 @@ html[data-js="on"] .work-nav{display:grid;grid-template-columns:repeat(3,minmax(
 .an-messaggi .ok{color:var(--green)}
 .in-corso .an-modulo .btn-testo,.rf-email.in-corso .btn-testo{display:none}
 .in-corso .an-modulo .btn-attesa,.rf-email.in-corso .btn-attesa{display:inline}
+/* Sbiadito come gli altri pulsanti spenti, «Analisi in corso…» starebbe a 2,8:1
+   per tutta l'attesa. Così resta sopra 5:1. */
+.in-corso .an-modulo .btn:disabled{opacity:.85}
 
 .an-controlli-testa{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}
 .an-controlli-testa h2,.an-in-corso{font:600 .72rem/1.4 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
@@ -1693,10 +1714,13 @@ html[data-js="on"] .work-nav{display:grid;grid-template-columns:repeat(3,minmax(
 .in-corso .an-controlli li:not(.accesa) b{color:var(--muted)}
 .an-controlli li.accesa{border-color:var(--border-2);background:rgba(84,201,200,.06)}
 .an-controlli li.accesa .rf-icona{background:rgba(84,201,200,.18);box-shadow:0 0 22px rgba(84,201,200,.35)}
-.an-controlli::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:0;
-  background:linear-gradient(to bottom,transparent 42%,rgba(84,201,200,.16) 49.6%,rgba(139,216,158,.75) 50%,transparent 50.4%)}
+/* Una luce larga e dietro il testo (z-index:-1, dentro il riquadro): un filo netto
+   sopra le righe sembrava barrare i titoli. */
+.an-controlli{isolation:isolate}
+.an-controlli::after{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:0;
+  background:linear-gradient(to bottom,transparent 34%,rgba(84,201,200,.16) 50%,transparent 66%)}
 .in-corso .an-controlli::after{opacity:1;animation:anPassata 3.2s linear infinite}
-@keyframes anPassata{from{transform:translateY(-52%)}to{transform:translateY(52%)}}
+@keyframes anPassata{from{transform:translateY(-67%)}to{transform:translateY(67%)}}
 .an-nota{margin-top:20px;color:var(--muted);font-size:.86rem}
 .an-nota a,.rf-email-nota a{color:var(--cyan);text-decoration:underline;text-underline-offset:3px}
 
@@ -1783,7 +1807,7 @@ html[data-js="on"] .work-nav{display:grid;grid-template-columns:repeat(3,minmax(
   .an-pannello,.rf-area{padding:20px 16px}
   .rf-email .btn,.rf-azione .btn{width:100%}
 }
-/* Fermo, il filo della scansione resterebbe una riga in mezzo al testo. */
+/* Ferma, la luce della scansione sembrerebbe indicare una riga. */
 @media(prefers-reduced-motion:reduce){
   .in-corso .an-controlli::after{opacity:0}
   .rf-luce,.rf-punteggio circle+circle{animation:none}
@@ -1944,6 +1968,27 @@ html[data-js="on"] .work-nav{display:grid;grid-template-columns:repeat(3,minmax(
 .js .reveal.in{opacity:1;transform:none}
 
 /* ---------- responsive ---------- */
+/* Il menu ha una soglia sua, più alta di quella delle sezioni: con tutte le voci
+   (Recensioni e Protezione dati comprese) sotto i 980px la barra andava a capo e
+   schiacciava il logo. */
+@media (max-width:1120px){
+  .nav-links{gap:20px}
+}
+@media (max-width:980px){
+  .nav-toggle{display:flex}
+  /* dvh e scorrimento: su un telefono basso, o girato, le voci non ci stanno tutte
+     e «Contattami», che è l'ultima, resterebbe fuori dallo schermo. */
+  .nav-links{
+    position:fixed;top:74px;right:0;flex-direction:column;align-items:flex-start;gap:0;
+    width:min(280px,80vw);height:calc(100vh - 74px);height:calc(100dvh - 74px);padding:24px;overflow-y:auto;
+    background:rgba(11,17,32,.97);backdrop-filter:blur(16px);border-left:1px solid var(--border);
+    transform:translateX(110%);transition:transform .4s var(--ease);
+  }
+  .nav-links>*{flex-shrink:0}
+  .nav-links.open{transform:translateX(0)}
+  .nav-links a{width:100%;padding:16px 0;font-size:1.1rem;border-bottom:1px solid var(--border)}
+  .nav-cta{margin-top:16px;text-align:center}
+}
 @media (max-width:880px){
   .hero{padding-top:112px}
   .hero-inner{grid-template-columns:1fr;gap:48px}
@@ -1967,17 +2012,6 @@ html[data-js="on"] .work-nav{display:grid;grid-template-columns:repeat(3,minmax(
   .steps{grid-template-columns:1fr;padding-top:0;gap:16px}
   .steps::before,.steps::after,.step::before{display:none}
   .step{opacity:1}
-
-  .nav-toggle{display:flex}
-  .nav-links{
-    position:fixed;top:74px;right:0;flex-direction:column;align-items:flex-start;gap:0;
-    width:min(280px,80vw);height:calc(100vh - 74px);padding:24px;
-    background:rgba(11,17,32,.97);backdrop-filter:blur(16px);border-left:1px solid var(--border);
-    transform:translateX(110%);transition:transform .4s var(--ease);
-  }
-  .nav-links.open{transform:translateX(0)}
-  .nav-links a{width:100%;padding:16px 0;font-size:1.1rem;border-bottom:1px solid var(--border)}
-  .nav-cta{margin-top:16px;text-align:center}
   .hero{min-height:auto;padding:110px 0 72px}
   .hero-title{font-size:clamp(2.05rem,8.5vw,3.2rem)}
   .tech-stage{min-height:430px}

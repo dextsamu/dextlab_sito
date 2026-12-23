@@ -52,6 +52,10 @@
     'Consulenza IT': 'IT Consulting',
     'Scelta dello stack, architettura, sicurezza e ottimizzazione. Ti affianco nelle decisioni tecniche che contano.':
       'Stack choice, architecture, security and optimisation. I support you on the technical decisions that matter.',
+    // servizi: l'ingresso all'analisi (campo e pulsante sono fra le voci di /analisi)
+    'Il tuo sito ha già qualche anno?': 'Is your website a few years old?',
+    'Scopri in un minuto cosa non va: velocità, Google, sicurezza e privacy.':
+      'Find out in a minute what is wrong: speed, Google, security and privacy.',
     // risultati: il valore per il cliente, non il codice di questo sito
     // lavori
     'Lavori': 'Work', 'Siti che sono': 'Sites that are', 'online adesso': 'online right now',

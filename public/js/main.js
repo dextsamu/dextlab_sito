@@ -1163,6 +1163,14 @@
           if (copiaVecchioStile(url)) {
             esito(en ? 'Link copied.' : 'Link copiato.');
           } else {
+            /* Il messaggio manda alla barra: lì deve esserci il link da mandare ad
+               altri, senza l'id del referto. Solo qui, perché toglierlo costa il
+               testo precompilato a chi ricarica. */
+            try {
+              history.replaceState(null, '', url);
+            } catch (err) {
+              /* Come in scriviIndirizzo: la barra resta com'era. */
+            }
             esito(
               en
                 ? 'Copy it from the address bar: it is already the right link.'
