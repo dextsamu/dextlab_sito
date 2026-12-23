@@ -54,6 +54,9 @@ const referto = {
   creatoIl: new Date().toISOString(),
 };
 
+/** Quasi tutti i casi guardano solo in quale riga è finita l'email. */
+const registra = async (...dati) => (await registraEmail(...dati))?.id ?? null;
+
 let n = 0;
 const nuova = (psiUsato = false) => salvaReferto(`${MARCHIO}:${++n}`, referto, psiUsato);
 const riga = async (id) => (await query('SELECT * FROM site_analyses WHERE id = $1', [id]))[0];
@@ -113,9 +116,9 @@ try {
     const libera = await salvaReferto(chiave, referto, false);
     await invecchia(libera, '2 hours', false);
     const presa = await salvaReferto(chiave, referto, false);
-    await registraEmail(presa, 'anna@esempio.it', false);
+    await registra(presa, 'anna@esempio.it', false);
     assert.equal(await cercaRecente(chiave), libera);
-    await registraEmail(libera, 'bruno@esempio.it', false);
+    await registra(libera, 'bruno@esempio.it', false);
     assert.equal(await cercaRecente(chiave), presa);
   });
 
@@ -127,25 +130,25 @@ try {
     await invecchia(ieri, '48 hours', false);
     assert.equal(await chiamatePsiOggi(), prima + 1);
     // Il clone non è una seconda chiamata.
-    await registraEmail(oggi, 'a@esempio.it', false);
-    await registraEmail(oggi, 'b@esempio.it', false);
+    await registra(oggi, 'a@esempio.it', false);
+    await registra(oggi, 'b@esempio.it', false);
     assert.equal(await chiamatePsiOggi(), prima + 1);
   });
 
   await caso('la prima email si scrive; la stessa aggiunge il consenso e non lo toglie', async () => {
     const id = await nuova();
-    assert.equal(await registraEmail(id, 'anna@esempio.it', false), id);
+    assert.equal(await registra(id, 'anna@esempio.it', false), id);
     const prima = await riga(id);
     assert.equal(prima.email, 'anna@esempio.it');
     assert.ok(prima.consenso_invio_at);
     assert.equal(prima.consenso_ricontatto_at, null);
 
-    assert.equal(await registraEmail(id, 'Anna@Esempio.it', true), id);
+    assert.equal(await registra(id, 'Anna@Esempio.it', true), id);
     const dopo = await riga(id);
     assert.ok(dopo.consenso_ricontatto_at);
     assert.deepEqual(dopo.consenso_invio_at, prima.consenso_invio_at);
 
-    assert.equal(await registraEmail(id, 'anna@esempio.it', false), id);
+    assert.equal(await registra(id, 'anna@esempio.it', false), id);
     assert.deepEqual((await riga(id)).consenso_ricontatto_at, dopo.consenso_ricontatto_at);
     assert.equal((await leggiAnalisi(id)).ricontatto, true);
   });
@@ -153,11 +156,11 @@ try {
   await caso("un'email diversa finisce in una copia, l'originale non cambia", async () => {
     const id = await nuova(true);
     await invecchia(id, '3 hours', false);
-    await registraEmail(id, 'anna@esempio.it', true);
+    await registra(id, 'anna@esempio.it', true);
     await segnaInviato(id);
     const originale = await riga(id);
 
-    const copia = await registraEmail(id, 'bruno@esempio.it', false);
+    const copia = await registra(id, 'bruno@esempio.it', false);
     assert.ok(copia && copia !== id);
     assert.deepEqual(await riga(id), originale);
     const clone = await riga(copia);
@@ -173,21 +176,21 @@ try {
 
   await caso('chi riprova con lo stesso id ritrova la sua copia', async () => {
     const id = await nuova();
-    await registraEmail(id, 'anna@esempio.it', false);
-    const copia = await registraEmail(id, 'bruno@esempio.it', false);
+    await registra(id, 'anna@esempio.it', false);
+    const copia = await registra(id, 'bruno@esempio.it', false);
     const prima = await riga(copia);
 
-    assert.equal(await registraEmail(id, 'Bruno@Esempio.it', true), copia);
+    assert.equal(await registra(id, 'Bruno@Esempio.it', true), copia);
     const dopo = await riga(copia);
     assert.ok(dopo.consenso_ricontatto_at);
     assert.deepEqual(dopo.consenso_invio_at, prima.consenso_invio_at);
-    assert.equal(await registraEmail(id, 'bruno@esempio.it', false), copia);
+    assert.equal(await registra(id, 'bruno@esempio.it', false), copia);
     assert.deepEqual((await riga(copia)).consenso_ricontatto_at, dopo.consenso_ricontatto_at);
 
     // Due invii insieme dello stesso modulo: una copia sola.
     for (let giro = 0; giro < 5; giro++) {
       const email = `carla${giro}@esempio.it`;
-      const [a, b] = await Promise.all([1, 2].map(() => registraEmail(id, email, false)));
+      const [a, b] = await Promise.all([1, 2].map(() => registra(id, email, false)));
       assert.equal(a, b);
     }
     const [{ n: righe }] = await query(
@@ -201,16 +204,36 @@ try {
     for (let giro = 0; giro < 5; giro++) {
       const id = await nuova();
       const email = ['anna@esempio.it', 'bruno@esempio.it'];
-      const ids = await Promise.all(email.map((e) => registraEmail(id, e, false)));
+      const ids = await Promise.all(email.map((e) => registra(id, e, false)));
       assert.notEqual(ids[0], ids[1]);
       assert.ok(ids.includes(id));
       for (const [i, e] of email.entries()) assert.equal((await riga(ids[i])).email, e);
     }
   });
 
+  await caso('il consenso al ricontatto è nuovo una volta sola, anche sulla copia', async () => {
+    const id = await nuova();
+    const nuovo = async (email, ricontatto) =>
+      (await registraEmail(id, email, ricontatto)).ricontattoNuovo;
+    for (const email of ['anna@esempio.it', 'bruno@esempio.it']) {
+      assert.equal(await nuovo(email, false), false);
+      assert.equal(await nuovo(email, true), true);
+      assert.equal(await nuovo(email, true), false);
+      assert.equal(await nuovo(email, false), false);
+    }
+    // Dato al primo invio: vale anche per la copia appena creata.
+    assert.equal(await nuovo('carla@esempio.it', true), true);
+    // Due invii insieme: nuovo per uno solo.
+    const altra = await nuova();
+    const insieme = await Promise.all(
+      [1, 2].map(() => registraEmail(altra, 'anna@esempio.it', true))
+    );
+    assert.equal(insieme.filter((r) => r.ricontattoNuovo).length, 1);
+  });
+
   await caso('un id sconosciuto o di forma sbagliata non registra niente', async () => {
-    assert.equal(await registraEmail(nuovoId(), 'anna@esempio.it', true), null);
-    assert.equal(await registraEmail('abc', 'anna@esempio.it', true), null);
+    assert.equal(await registra(nuovoId(), 'anna@esempio.it', true), null);
+    assert.equal(await registra('abc', 'anna@esempio.it', true), null);
   });
 } finally {
   await query('DELETE FROM site_analyses WHERE starts_with(chiave, $1)', [MARCHIO]);

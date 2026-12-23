@@ -16,6 +16,8 @@
  * rovescia inventato.
  */
 import { quandoPerEsteso } from './agenda.ts';
+import { hostInerte, luci } from './analisi/riepilogo.ts';
+import type { Referto } from './analisi/tipi.ts';
 import type { Email } from './mail-template.ts';
 
 export interface Messaggio {
@@ -303,6 +305,68 @@ export function messaggioDisdetta(app: DatiAppuntamento, siteName: string): Mess
   };
 }
 
+// ------------------------------------------------------ analisi del sito --
+
+/** Il sito e i suoi semafori: solo parole nostre, più l'host reso inerte. */
+function schedaReferto(referto: Referto): { nome: string; valore: string }[] {
+  return [
+    { nome: 'Sito', valore: hostInerte(referto.host) },
+    ...luci(referto).map((l) => ({ nome: l.titolo, valore: l.parola })),
+  ];
+}
+
+/**
+ * Il referto a chi lo ha chiesto. L'indirizzo non è verificato, può averlo scritto
+ * chiunque: qui non entra niente che un estraneo possa usare per far arrivare un
+ * messaggio suo, e chi non ha chiesto nulla legge perché la riceve.
+ */
+export function messaggioReferto(referto: Referto, link: string, siteName: string): Messaggio {
+  return {
+    subject: `Il referto del tuo sito — ${siteName}`,
+    email: {
+      titolo: 'Il referto del tuo sito',
+      sottotitolo: 'Il riepilogo dei controlli e il link per leggerlo tutto.',
+      blocchi: [
+        { tipo: 'scheda', righe: schedaReferto(referto) },
+        { tipo: 'azioni', azioni: [{ label: 'Apri il referto', url: link, principale: true }] },
+        {
+          tipo: 'nota',
+          testo:
+            'Questo è un controllo automatico di una sola pagina: non è un parere legale né una verifica completa del sito.',
+        },
+        {
+          tipo: 'nota',
+          testo: `Ricevi questa email perché qualcuno ha chiesto il referto sul sito di ${siteName} indicando questo indirizzo. Se non sei stato tu, puoi ignorarla.`,
+        },
+      ],
+    },
+  };
+}
+
+export function messaggioRicontatto(
+  email: string,
+  referto: Referto,
+  link: string,
+  siteName: string
+): Messaggio {
+  return {
+    subject: `[${siteName}] Analisi del sito: un contatto da ricontattare`,
+    email: {
+      titolo: 'Un contatto dall’analisi del sito',
+      sottotitolo: 'Ha chiesto il referto via email e accetta di essere ricontattato.',
+      blocchi: [
+        { tipo: 'scheda', righe: [{ nome: 'Email', valore: email }, ...schedaReferto(referto)] },
+        { tipo: 'azioni', azioni: [{ label: 'Apri il referto', url: link, principale: true }] },
+        {
+          tipo: 'nota',
+          testo:
+            'Per scrivergli rispondi a questa email. La data del consenso è nel pannello, in Analisi.',
+        },
+      ],
+    },
+  };
+}
+
 /**
  * L'email di prova della configurazione, mandata dal pannello a se stessi.
  *
@@ -366,7 +430,27 @@ export function messaggiDiEsempio(base: string): { nome: string; messaggio: Mess
     ip: '203.0.113.0',
   };
 
+  const referto: Referto = {
+    url: 'https://www.pizzeria-esempio.it/',
+    host: 'www.pizzeria-esempio.it',
+    psi: true,
+    creatoIl: '2026-09-15T07:30:00.000Z',
+    voci: [
+      { area: 'velocita', semaforo: 'rosso', codici: ['velocita-lenta'], valori: {} },
+      { area: 'telefono', semaforo: 'verde', codici: ['telefono-ok'], valori: {} },
+      { area: 'google', semaforo: 'giallo', codici: ['google-da-verificare'], valori: {} },
+      { area: 'sicurezza', semaforo: 'verde', codici: ['sicurezza-ok'], valori: {} },
+      { area: 'privacy', semaforo: 'nd', codici: ['privacy-non-letta'], valori: {} },
+    ],
+  };
+  const linkReferto = `${base}/analisi/${'A'.repeat(22)}`;
+
   return [
+    { nome: 'analisi-referto', messaggio: messaggioReferto(referto, linkReferto, 'Dext Lab') },
+    {
+      nome: 'analisi-ricontatto-a-me',
+      messaggio: messaggioRicontatto('giulia@esempio.it', referto, linkReferto, 'Dext Lab'),
+    },
     {
       nome: 'prova-smtp',
       messaggio: messaggioProva({

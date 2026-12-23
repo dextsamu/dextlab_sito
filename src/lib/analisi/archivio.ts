@@ -77,9 +77,24 @@ export async function chiamatePsiOggi(): Promise<number> {
   return riga!.n;
 }
 
+export interface Registrazione {
+  /** La riga che ora tiene l'email: può non essere quella chiesta. */
+  id: string;
+  /** Il consenso al ricontatto è di adesso: chi riprova non lo dà una seconda volta. */
+  ricontattoNuovo: boolean;
+}
+
 /**
- * Lega l'email e i consensi a un referto. Restituisce l'id della riga che ora
- * tiene l'email, o `null` se il referto non esiste.
+ * Dentro una transazione now() non cambia: se la data del consenso è uguale a now()
+ * l'ha scritta questa richiesta. Leggerla prima darebbe la stessa risposta a due
+ * richieste insieme.
+ */
+const REGISTRAZIONE = (tabella: 'site_analyses' | 'copia') =>
+  `${tabella}.id, coalesce(${tabella}.consenso_ricontatto_at = now(), false) AS "ricontattoNuovo"`;
+
+/**
+ * Lega l'email e i consensi a un referto. Restituisce la riga che ora tiene
+ * l'email, o `null` se il referto non esiste.
  *
  * Per 24 ore visitatori diversi ricevono lo stesso referto, quindi l'email di un
  * altro non si sovrascrive mai: chi arriva dopo ottiene una copia con un id suo, e
@@ -94,21 +109,19 @@ export async function registraEmail(
   id: string,
   email: string,
   ricontatto: boolean
-): Promise<string | null> {
+): Promise<Registrazione | null> {
   if (!idValido(id)) return null;
-  const aggiornate = await query<{ id: string }>(
+  const [aggiornata] = await query<Registrazione>(
     `UPDATE site_analyses
         SET email = $2::text,
             consenso_invio_at = coalesce(consenso_invio_at, now()),
             consenso_ricontatto_at =
               coalesce(consenso_ricontatto_at, CASE WHEN $3::boolean THEN now() END)
       WHERE id = $1 AND (email IS NULL OR lower(email) = lower($2::text))
-      RETURNING id`,
+      RETURNING ${REGISTRAZIONE('site_analyses')}`,
     [id, email, ricontatto]
   );
-  if (aggiornate.length > 0) return id;
-
-  return copiaPer(id, email, ricontatto);
+  return aggiornata ?? copiaPer(id, email, ricontatto);
 }
 
 /**
@@ -116,13 +129,17 @@ export async function registraEmail(
  * Il blocco sulla riga di partenza mette in fila due invii dello stesso modulo,
  * che altrimenti ne creerebbero due (e in elenco lo stesso contatto due volte).
  */
-async function copiaPer(id: string, email: string, ricontatto: boolean): Promise<string | null> {
+async function copiaPer(
+  id: string,
+  email: string,
+  ricontatto: boolean
+): Promise<Registrazione | null> {
   const client = await getPool().connect();
   try {
     await client.query('BEGIN');
     await client.query('SELECT 1 FROM site_analyses WHERE id = $1 FOR UPDATE', [id]);
     // Le copie di un referto ne condividono chiave e data.
-    let { rows } = await client.query<{ id: string }>(
+    let { rows } = await client.query<Registrazione>(
       `UPDATE site_analyses AS copia
           SET consenso_invio_at = coalesce(copia.consenso_invio_at, now()),
               consenso_ricontatto_at =
@@ -132,25 +149,25 @@ async function copiaPer(id: string, email: string, ricontatto: boolean): Promise
           AND copia.chiave = origine.chiave
           AND copia.created_at = origine.created_at
           AND lower(copia.email) = lower($2::text)
-        RETURNING copia.id`,
+        RETURNING ${REGISTRAZIONE('copia')}`,
       [id, email, ricontatto]
     );
     if (rows.length === 0) {
       // La copia tiene la data dell'originale (riuso e scadenza restano quelli) e
       // non conta una seconda chiamata a PSI.
-      ({ rows } = await client.query<{ id: string }>(
+      ({ rows } = await client.query<Registrazione>(
         `INSERT INTO site_analyses
            (id, chiave, host, referto, psi_usato, email,
             consenso_invio_at, consenso_ricontatto_at, created_at)
          SELECT $2, chiave, host, referto, false, $3,
                 now(), CASE WHEN $4::boolean THEN now() END, created_at
            FROM site_analyses WHERE id = $1
-         RETURNING id`,
+         RETURNING ${REGISTRAZIONE('site_analyses')}`,
         [id, nuovoId(), email, ricontatto]
       ));
     }
     await client.query('COMMIT');
-    return rows[0]?.id ?? null;
+    return rows[0] ?? null;
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     throw err;

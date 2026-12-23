@@ -285,6 +285,35 @@ export async function deleteLead(id: number): Promise<void> {
   await query('DELETE FROM leads WHERE id = $1', [id]);
 }
 
+// --------------------------------------------------------------- analisi --
+
+export interface AnalisiRow {
+  id: string;
+  host: string;
+  /** JSON del database, che può essere di una versione vecchia: si legge con `luci`. */
+  referto: unknown;
+  email: string | null;
+  consenso_ricontatto_at: Date | null;
+  inviato_at: Date | null;
+  created_at: Date;
+}
+
+/**
+ * Le ultime analisi. Con `soloRicontatto` solo chi ha accettato di essere
+ * ricontattato, in ordine di consenso: può arrivare settimane dopo l'analisi, e in
+ * ordine di analisi un contatto di oggi finirebbe in fondo.
+ */
+export async function recentAnalyses(limit = 200, soloRicontatto = false): Promise<AnalisiRow[]> {
+  const quali = soloRicontatto
+    ? 'WHERE consenso_ricontatto_at IS NOT NULL ORDER BY consenso_ricontatto_at DESC, id'
+    : 'ORDER BY created_at DESC, id';
+  return tryQuery<AnalisiRow>(
+    `SELECT id, host, referto, email, consenso_ricontatto_at, inviato_at, created_at
+       FROM site_analyses ${quali} LIMIT $1`,
+    [limit]
+  );
+}
+
 // ------------------------------------------------------- CRUD contenuti --
 
 /**

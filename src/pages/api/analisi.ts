@@ -81,3 +81,6 @@ export const POST: APIRoute = async ({ request, locals }) => {
     return fail('servizio', 503);
   }
 };
+
+/** Il modulo è l'unico ingresso previsto: una GET non deve far partire niente. */
+export const ALL: APIRoute = () => fail('metodo', 405);

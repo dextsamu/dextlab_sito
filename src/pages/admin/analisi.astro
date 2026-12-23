@@ -1,0 +1,109 @@
+---
+/**
+ * Le analisi chieste dal sito, e chi si può ricontattare.
+ *
+ * Il consenso a ricevere il referto non è un consenso a essere cercati: chi ha dato
+ * solo il primo compare con la sua email ma senza link per scrivergli, e con la
+ * ragione accanto.
+ */
+import AdminLayout from '../../layouts/AdminLayout.astro';
+import { guardAdmin } from '../../lib/admin-actions.ts';
+import { leadStats, recentAnalyses } from '../../lib/admin.ts';
+import { hostLeggibile, luci } from '../../lib/analisi/riepilogo.ts';
+import { dateTime } from '../../lib/format.ts';
+
+const denied = guardAdmin(Astro);
+if (denied) return denied;
+
+const soloRicontatto = Astro.url.searchParams.get('solo') === 'ricontatto';
+const [analisi, lead] = await Promise.all([recentAnalyses(200, soloRicontatto), leadStats()]);
+
+// La parte prima della chiocciola può contenere «?» o «&», che in un mailto
+// aggiungerebbero destinatari o testo.
+const scriviA = (email: string) => `mailto:${email.split('@').map(encodeURIComponent).join('@')}`;
+---
+
+<AdminLayout current="analisi" title="Analisi" newLeads={lead.newCount}>
+  <h1>{soloRicontatto ? 'Analisi: da ricontattare' : 'Analisi del sito'}</h1>
+
+  <p class="hint" style="margin:-6px 0 16px">
+    {
+      soloRicontatto ? (
+        <>
+          Solo chi ha accettato di essere ricontattato, dal consenso più recente.{' '}
+          <a href="/admin/analisi">← tutte le analisi</a>
+        </>
+      ) : (
+        <>
+          <a href="/admin/analisi?solo=ricontatto">Mostra solo chi si può ricontattare</a>
+        </>
+      )
+    }
+  </p>
+
+  <table class="leads analisi">
+    <thead>
+      <tr><th>Data</th><th>Sito</th><th>Esito</th><th>Email</th></tr>
+    </thead>
+    <tbody>
+      {
+        analisi.map((a) => {
+          const esiti = luci(a.referto);
+          return (
+            <tr class:list={{ 'da-ricontattare': a.consenso_ricontatto_at }}>
+              <td class="nowrap">{dateTime(a.created_at)}</td>
+              <td class="sito">
+                <a href={`/analisi/${encodeURIComponent(a.id)}`}>{hostLeggibile(a.host)}</a>
+              </td>
+              <td>
+                {esiti.length > 0 ? (
+                  <ul class="luci">
+                    {esiti.map((l) => (
+                      <li class={`luce-${l.semaforo}`}>
+                        {l.titolo}: <strong>{l.parola}</strong>
+                      </li>
+                    ))}
+                  </ul>
+                ) : (
+                  <span class="nota">Esito non leggibile</span>
+                )}
+              </td>
+              <td class="contatto">
+                {!a.email && <span class="nota">Non lasciata</span>}
+                {a.email && a.consenso_ricontatto_at && (
+                  <>
+                    <strong class="etichetta">Da ricontattare</strong>
+                    <a href={scriviA(a.email)}>{a.email}</a>
+                    <span class="nota">Consenso del {dateTime(a.consenso_ricontatto_at)}</span>
+                  </>
+                )}
+                {a.email && !a.consenso_ricontatto_at && (
+                  <>
+                    <span>{a.email}</span>
+                    <span class="nota">
+                      Solo invio del referto: non ha accettato di essere ricontattato.
+                    </span>
+                  </>
+                )}
+                {a.email && !a.inviato_at && <span class="nota">Referto non ancora inviato.</span>}
+              </td>
+            </tr>
+          );
+        })
+      }
+      {
+        analisi.length === 0 && (
+          <tr>
+            <td colspan="4" class="hint">
+              {soloRicontatto ? 'Nessuno da ricontattare.' : 'Nessuna analisi.'}
+            </td>
+          </tr>
+        )
+      }
+    </tbody>
+  </table>
+  <p class="hint">
+    Sono mostrate al massimo 200 righe. Le analisi si cancellano da sole dopo 90 giorni, o dopo 24 mesi
+    se c'è il consenso al ricontatto.
+  </p>
+</AdminLayout>

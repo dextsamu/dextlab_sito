@@ -319,6 +319,8 @@ jobs:
           # per la pagina Marketing, che mostra da dove arrivano i contatti.
           check /admin/lead      303
           check /admin/marketing 303
+          check /admin/analisi   303
+          check '/admin/analisi?solo=ricontatto' 303
           # La pagina del servizio protezione dati: dalla 015 il servizio parte
           # ACCESO, quindi 200 è lo stato giusto appena migrato. Che la pagina non
           # dichiari nessuna certificazione finché la qualifica è vuota lo prova la
@@ -1491,6 +1493,11 @@ jobs:
           done
           atteso 'oltre il limite' "$(no limite 429)" "$(chiama -d 'url=interno.esempio.it')"
 
+          # «.invalid» non esiste per definizione: nessun server a cui chiedere.
+          sql "delete from rate_limits where rl_key like 'analisi:%'" > /dev/null
+          atteso 'dominio che non esiste' "$(no irraggiungibile 502)" "$(chiama -d 'url=sito-ci.invalid')"
+          atteso 'GET' "$(no metodo 405)" "$(chiama)"
+
           sql "delete from site_analyses where id = 'ci_referto_gia_pronto'" > /dev/null
           sql "delete from rate_limits where rl_key like 'analisi:%'" > /dev/null
           exit $fail
@@ -1564,6 +1571,89 @@ jobs:
 
           sql "delete from site_analyses where id = '$id'" > /dev/null
           sql "delete from visits where path like '/analisi%' or referer like '%/analisi/referto' or referer like '%analisi=referto'" > /dev/null
+          exit $fail
+
+      # I due consensi sono una promessa scritta nell'informativa: senza il primo non
+      # si registra niente, il secondo non si deduce mai dal primo, e l'email di un
+      # visitatore non ne copre un'altra né fa capire che c'era. Qui la posta è spenta,
+      # quindi «inviata» è false: la richiesta resta registrata e la risposta lo dice.
+      - name: La richiesta del referto rispetta i consensi
+        run: |
+          fail=0
+          sql() { PGPASSWORD=dext_ci psql -h 127.0.0.1 -U dext -d dext -tAc "$1"; }
+          chiama() { curl -s -w ' %{http_code}' "$@" http://127.0.0.1:4321/api/analisi-email; }
+          atteso() {
+            if [ "$2" = "$3" ]; then echo "  ok    $1 -> $3"
+            else echo "::error::$1: $3, atteso $2"; fail=1; fi
+          }
+          no() { echo "{\"ok\":false,\"errore\":\"$1\"} $2"; }
+          azzera() { sql "delete from rate_limits where rl_key like 'analisi-email%'" > /dev/null; }
+          riga() {
+            sql "select coalesce(email, '-'), consenso_invio_at is not null, consenso_ricontatto_at is not null, inviato_at is not null from site_analyses where $1"
+          }
+          registrata='{"ok":true,"inviata":false} 200'
+
+          id=CCCCCCCCCCCCCCCCCCCCCC
+          qui="id = '$id'"
+          copia="host = 'consensi.esempio.it' and id <> '$id'"
+          sql "insert into site_analyses (id, chiave, host, referto) values ('$id', 'https://consensi.esempio.it', 'consensi.esempio.it', '{\"host\":\"consensi.esempio.it\",\"voci\":[{\"area\":\"privacy\",\"semaforo\":\"giallo\"}]}')" > /dev/null
+          azzera
+
+          atteso 'senza il consenso all’invio' "$(no consenso 400)" "$(chiama -d "id=$id" -d email=anna@esempio.it)"
+          atteso 'con il solo ricontatto' "$(no consenso 400)" "$(chiama -d "id=$id" -d email=anna@esempio.it -d consenso_ricontatto=1)"
+          atteso 'email malformata' "$(no email 400)" "$(chiama -d "id=$id" -d email=anna@esempio -d consenso_invio=1)"
+          atteso 'due indirizzi con la virgola' "$(no email 400)" "$(chiama -d "id=$id" -d email=b,anna@esempio.it -d consenso_invio=1)"
+          atteso 'un’intestazione in più' "$(no email 400)" "$(chiama -d "id=$id" --data-urlencode $'email=anna@esempio.it\r\nBcc: b@esempio.it' -d consenso_invio=1)"
+          atteso 'id di forma sbagliata' "$(no id 400)" "$(chiama -d id=abc -d email=anna@esempio.it -d consenso_invio=1)"
+          atteso 'id che non esiste' "$(no id 400)" "$(chiama -d id=DDDDDDDDDDDDDDDDDDDDDD -d email=anna@esempio.it -d consenso_invio=1)"
+          atteso 'campo trappola' '{"ok":true,"inviata":true} 200' "$(chiama -d "id=$id" -d email=anna@esempio.it -d consenso_invio=1 -d website=x)"
+          atteso 'Origin estranea' 403 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://altro.example' \
+            -d "id=$id" -d email=anna@esempio.it -d consenso_invio=1 http://127.0.0.1:4321/api/analisi-email)"
+          atteso 'GET' "$(no metodo 405)" "$(chiama)"
+          atteso 'fin qui niente è registrato' '-|f|f|f' "$(riga "$qui")"
+          atteso 'né contato nei limiti' 0 "$(sql "select count(*) from rate_limits where rl_key like 'analisi-email%'")"
+
+          atteso 'solo il referto' "$registrata" "$(chiama -d "id=$id" -d email=anna@esempio.it -d consenso_invio=1)"
+          atteso 'il ricontatto non è dedotto' 'anna@esempio.it|t|f|f' "$(riga "$qui")"
+          atteso 'ricontatto aggiunto dopo' "$registrata" "$(chiama -d "id=$id" -d email=anna@esempio.it -d consenso_invio=1 -d consenso_ricontatto=1)"
+          atteso 'ora il ricontatto c’è' 'anna@esempio.it|t|t|f' "$(riga "$qui")"
+
+          atteso 'un’altra email, stessa risposta' "$registrata" "$(chiama -d "id=$id" -d email=bruno@esempio.it -d consenso_invio=1)"
+          atteso 'l’originale non cambia' 'anna@esempio.it|t|t|f' "$(riga "$qui")"
+          atteso 'l’altra è in una copia, senza ricontatto' 'bruno@esempio.it|t|f|f' "$(riga "$copia")"
+
+          atteso 'quarta richiesta dalla stessa connessione' "$(no limite 429)" "$(chiama -d "id=$id" -d email=carla@esempio.it -d consenso_invio=1)"
+          atteso 'l’indirizzo non è nei limiti' 0 "$(sql "select count(*) from rate_limits where rl_key like '%@%'")"
+          # Lo stesso destinatario da connessioni diverse: tre al giorno, maiuscole o no.
+          azzera
+          for i in 1 2 3; do
+            res=$(chiama -d "id=$id" -d email=Anna@Esempio.it -d consenso_invio=1)
+            sql "delete from rate_limits where rl_key like 'analisi-email:%'" > /dev/null
+          done
+          atteso 'terza per lo stesso destinatario' "$registrata" "$res"
+          atteso 'quarta per lo stesso destinatario' "$(no limite 429)" "$(chiama -d "id=$id" -d email=anna@esempio.it -d consenso_invio=1)"
+
+          # --- Il pannello: chi si può ricontattare e chi no --------------------
+          # Un referto illeggibile non deve far cadere l'elenco.
+          sql "insert into site_analyses (id, chiave, host, referto) values ('ci_referto_rotto', 'x', 'consensi.esempio.it', '{\"voci\":[null,7,{\"area\":\"sparita\"}]}'), ('ci_referto_nullo', 'x', 'consensi.esempio.it', 'null')" > /dev/null
+          sql "delete from rate_limits where rl_key like 'login%'" > /dev/null
+          jar=/tmp/analisi.jar; rm -f $jar
+          csrf=$(curl -s -c $jar http://127.0.0.1:4321/admin | grep -oE '[a-f0-9]{64}' | head -1)
+          curl -s -b $jar -c $jar -o /dev/null -H 'Origin: http://127.0.0.1:4321' \
+            -X POST http://127.0.0.1:4321/admin \
+            -d "csrf=$csrf&username=ci_admin&password=password-ci-molto-lunga"
+          tutte=$(curl -s -b $jar http://127.0.0.1:4321/admin/analisi)
+          solo=$(curl -s -b $jar 'http://127.0.0.1:4321/admin/analisi?solo=ricontatto')
+          quante() { grep -oF -- "$1" <<<"$2" | wc -l | tr -d ' '; }
+          atteso 'righe in elenco' 4 "$(quante '>consensi.esempio.it</a>' "$tutte")"
+          atteso 'da ricontattare' 1 "$(quante '>Da ricontattare<' "$tutte")"
+          atteso 'a chi non ha accettato non si scrive' 0 "$(quante 'mailto:bruno' "$tutte")"
+          atteso 'e il motivo è scritto' 1 "$(quante 'non ha accettato di essere ricontattato' "$tutte")"
+          atteso 'il filtro lascia solo chi ha accettato' '1 0' \
+            "$(quante '>Da ricontattare<' "$solo") $(quante 'bruno@' "$solo")"
+
+          sql "delete from site_analyses where host = 'consensi.esempio.it'" > /dev/null
+          sql "delete from rate_limits where rl_key like 'analisi-email%' or rl_key like 'login%'" > /dev/null
           exit $fail
 
       # Regressione: il controllo di origine di Astro confronta Origin con

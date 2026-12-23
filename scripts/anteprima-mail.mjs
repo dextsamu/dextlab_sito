@@ -92,6 +92,17 @@ for (const { nome, messaggio } of messaggi) {
   if (!text.includes('<script>')) male('sfuggite', 'la versione testuale non riporta il testo originale');
 }
 
+// L'host analizzato lo scrive uno sconosciuto e l'email può arrivare a un altro: deve
+// restare testo. Se comparisse intero, il programma di posta lo renderebbe un link.
+for (const { nome, messaggio } of messaggi.filter((m) => m.nome.startsWith('analisi-'))) {
+  const { html, text } = componiEmail(messaggio.email, BASE);
+  if (/pizzeria/i.test(messaggio.subject)) male(nome, 'l’host è finito nell’oggetto');
+  for (const [forma, corpo] of [['HTML', html], ['testo', text]]) {
+    if (!corpo.includes('pizzeria-esempio\u200B.it')) male(nome, `l’host manca nella forma ${forma}`);
+    if (corpo.includes('pizzeria-esempio.it')) male(nome, `l’host è cliccabile nella forma ${forma}`);
+  }
+}
+
 if (verifica && errori > 0) {
   console.error(`\n${errori} problemi nelle email.`);
   process.exit(1);

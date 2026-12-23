@@ -171,3 +171,23 @@ tr.mkt-diretto td{color:var(--mut)}
 .smtp-guai li{margin-bottom:6px}
 .smtp-prove{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
 .smtp-prove .btn-s[disabled]{opacity:.45;cursor:not-allowed}
+
+/* ---------- analisi del sito ---------- */
+/* Il pallino aiuta l'occhio, la parola accanto dice l'esito: il colore da solo non
+   lo distinguono tutti. */
+.analisi .luci{list-style:none;margin:0;padding:0;line-height:1.6;white-space:nowrap}
+.analisi .luci li::before{content:'';display:inline-block;width:9px;height:9px;margin-right:7px;border-radius:50%;background:var(--luce)}
+.luce-verde{--luce:#8bd89e}.luce-giallo{--luce:#f0c463}.luce-rosso{--luce:#ff8a8a}.luce-nd{--luce:var(--mut)}
+.analisi .nota{color:var(--mut);font-size:.8rem}
+.analisi .sito,.analisi .contatto{overflow-wrap:anywhere}
+.analisi .contatto>*{display:block}
+.analisi .contatto .etichetta{width:fit-content;margin-bottom:4px;padding:2px 9px;border-radius:999px;background:#8bd89e;color:#04121a;font-size:.75rem}
+tr.da-ricontattare{background:rgba(139,216,158,.07)}
+/* Sul telefono ogni analisi è un riquadro: quattro colonne non ci stanno. */
+@media(max-width:720px){
+  .analisi,.analisi tbody,.analisi tr,.analisi td{display:block}
+  .analisi thead{display:none}
+  .analisi tr{padding:10px 0;border-bottom:1px solid var(--bord)}
+  table.analisi td{border:0;padding:4px 12px}
+  .analisi .luci{white-space:normal}
+}

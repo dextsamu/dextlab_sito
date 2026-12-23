@@ -14,6 +14,7 @@ import nodemailer, { type Transporter } from 'nodemailer';
 import { mailDefaults, siteUrl } from './env.ts';
 import { setting, settingOn, type Settings } from './db.ts';
 import { calendarioIcs } from './agenda.ts';
+import type { Referto } from './analisi/tipi.ts';
 import { componiEmail } from './mail-template.ts';
 import {
   messaggioLead,
@@ -26,6 +27,8 @@ import {
   messaggioPromemoriaAMe,
   messaggioDisdetta,
   messaggioProva,
+  messaggioReferto,
+  messaggioRicontatto,
   type Messaggio,
 } from './mail-messaggi.ts';
 
@@ -318,6 +321,55 @@ export async function sendCancellationMail(
   } catch (err) {
     console.warn('[mail] avviso di disdetta non inviato:', (err as Error).message);
   }
+}
+
+/**
+ * Le due email dell'analisi. Nel log va solo il codice: il messaggio d'errore di un
+ * server di posta ripete spesso l'indirizzo del destinatario.
+ */
+async function spedisciAnalisi(
+  cfg: MailConfig,
+  dest: string,
+  messaggio: Messaggio,
+  rispondiA?: string
+): Promise<boolean> {
+  if (!isMailUsable(cfg)) return false;
+  try {
+    await createTransport(cfg).sendMail({
+      from: { name: cfg.fromName, address: cfg.from },
+      // Come oggetto e non come testo: nodemailer dividerebbe il testo alla virgola, e
+      // un indirizzo solo diventerebbe due destinatari.
+      to: { name: '', address: dest },
+      ...(rispondiA && { replyTo: { name: '', address: rispondiA } }),
+      ...busta(messaggio, siteUrl()),
+    });
+    return true;
+  } catch (err) {
+    console.warn("[mail] email dell'analisi non inviata:", (err as { code?: string }).code ?? 'errore');
+    return false;
+  }
+}
+
+/** Il referto a chi lo ha chiesto. `false` se la posta non è configurata o l'invio fallisce. */
+export function sendRefertoMail(
+  dest: string,
+  referto: Referto,
+  link: string,
+  cfg: MailConfig,
+  siteName = 'Dext Lab'
+): Promise<boolean> {
+  return spedisciAnalisi(cfg, dest, messaggioReferto(referto, link, siteName));
+}
+
+/** L'avviso a me: solo per chi ha accettato di essere ricontattato. */
+export function sendRicontattoNotice(
+  email: string,
+  referto: Referto,
+  link: string,
+  cfg: MailConfig,
+  siteName = 'Dext Lab'
+): Promise<boolean> {
+  return spedisciAnalisi(cfg, cfg.to, messaggioRicontatto(email, referto, link, siteName), email);
 }
 
 /**
