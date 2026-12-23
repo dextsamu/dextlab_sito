@@ -480,7 +480,7 @@
     'La richiesta è registrata, ma l’email non è partita. Intanto salva l’indirizzo di questa pagina: il referto è qui.': 'Your request is saved, but the email was not sent. In the meantime, save the address of this page: the report is here.',
     'Controlla l’indirizzo email: è dove arriva il referto.': 'Check the email address: that is where the report will be sent.',
     'Per l’invio serve la prima casella: spuntala e riprova.': 'The first box is needed to send the report: tick it and try again.',
-    'Da questa connessione sono arrivate troppe richieste. Riprova tra un’ora.': 'Too many requests have come from this connection. Try again in an hour.',
+    'Sono arrivate troppe richieste. Riprova più tardi.': 'Too many requests have come in. Try again later.',
     'Questo referto non è più disponibile. Per riceverlo fai una nuova analisi.': 'This report is no longer available. To receive it, run a new check.',
     'L’invio non è riuscito, e il problema è da questa parte. Riprova tra qualche minuto: il referto resta su questa pagina.': 'Sending failed, and the problem is on my side. Try again in a few minutes: the report stays on this page.',
     'Referto non trovato': 'Report not found', 'Referto non trovato — Dext Lab': 'Report not found — Dext Lab',

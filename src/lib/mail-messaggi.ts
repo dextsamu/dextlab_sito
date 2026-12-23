@@ -307,6 +307,8 @@ export function messaggioDisdetta(app: DatiAppuntamento, siteName: string): Mess
 
 // ------------------------------------------------------ analisi del sito --
 
+const NON_VERIFICATO = 'L’indirizzo non è verificato: l’ha scritto chi ha fatto l’analisi.';
+
 /** Il sito e i suoi semafori: solo parole nostre, più l'host reso inerte. */
 function schedaReferto(referto: Referto): { nome: string; valore: string }[] {
   return [
@@ -319,8 +321,16 @@ function schedaReferto(referto: Referto): { nome: string; valore: string }[] {
  * Il referto a chi lo ha chiesto. L'indirizzo non è verificato, può averlo scritto
  * chiunque: qui non entra niente che un estraneo possa usare per far arrivare un
  * messaggio suo, e chi non ha chiesto nulla legge perché la riceve.
+ *
+ * `ricontatto`: a questo indirizzo è legato il consenso a essere ricontattati. Va detto,
+ * perché può averlo dato un altro, e chi ignorasse l'email si troverebbe cercato.
  */
-export function messaggioReferto(referto: Referto, link: string, siteName: string): Messaggio {
+export function messaggioReferto(
+  referto: Referto,
+  link: string,
+  ricontatto: boolean,
+  siteName: string
+): Messaggio {
   return {
     subject: `Il referto del tuo sito — ${siteName}`,
     email: {
@@ -338,6 +348,14 @@ export function messaggioReferto(referto: Referto, link: string, siteName: strin
           tipo: 'nota',
           testo: `Ricevi questa email perché qualcuno ha chiesto il referto sul sito di ${siteName} indicando questo indirizzo. Se non sei stato tu, puoi ignorarla.`,
         },
+        ...(ricontatto
+          ? [
+              {
+                tipo: 'nota' as const,
+                testo: `È stato indicato anche che ${siteName} può ricontattarti per proporti come sistemare il sito. Se non vuoi, rispondi a questa email.`,
+              },
+            ]
+          : []),
       ],
     },
   };
@@ -362,6 +380,7 @@ export function messaggioRicontatto(
           testo:
             'Per scrivergli rispondi a questa email. La data del consenso è nel pannello, in Analisi.',
         },
+        { tipo: 'nota', testo: NON_VERIFICATO },
       ],
     },
   };
@@ -446,7 +465,14 @@ export function messaggiDiEsempio(base: string): { nome: string; messaggio: Mess
   const linkReferto = `${base}/analisi/${'A'.repeat(22)}`;
 
   return [
-    { nome: 'analisi-referto', messaggio: messaggioReferto(referto, linkReferto, 'Dext Lab') },
+    {
+      nome: 'analisi-referto',
+      messaggio: messaggioReferto(referto, linkReferto, false, 'Dext Lab'),
+    },
+    {
+      nome: 'analisi-referto-ricontatto',
+      messaggio: messaggioReferto(referto, linkReferto, true, 'Dext Lab'),
+    },
     {
       nome: 'analisi-ricontatto-a-me',
       messaggio: messaggioRicontatto('giulia@esempio.it', referto, linkReferto, 'Dext Lab'),

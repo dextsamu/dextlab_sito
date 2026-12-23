@@ -1603,6 +1603,10 @@ jobs:
           atteso 'con il solo ricontatto' "$(no consenso 400)" "$(chiama -d "id=$id" -d email=anna@esempio.it -d consenso_ricontatto=1)"
           atteso 'email malformata' "$(no email 400)" "$(chiama -d "id=$id" -d email=anna@esempio -d consenso_invio=1)"
           atteso 'due indirizzi con la virgola' "$(no email 400)" "$(chiama -d "id=$id" -d email=b,anna@esempio.it -d consenso_invio=1)"
+          # U+3002, U+FF0E e U+FF61: la posta li legge come un punto.
+          for punto in %E3%80%82 %EF%BC%8E %EF%BD%A1; do
+            atteso "un punto che non è un punto ($punto)" "$(no email 400)" "$(chiama -d "id=$id" -d "email=anna@mail.esempio${punto}it" -d consenso_invio=1)"
+          done
           atteso 'un’intestazione in più' "$(no email 400)" "$(chiama -d "id=$id" --data-urlencode $'email=anna@esempio.it\r\nBcc: b@esempio.it' -d consenso_invio=1)"
           atteso 'id di forma sbagliata' "$(no id 400)" "$(chiama -d id=abc -d email=anna@esempio.it -d consenso_invio=1)"
           atteso 'id che non esiste' "$(no id 400)" "$(chiama -d id=DDDDDDDDDDDDDDDDDDDDDD -d email=anna@esempio.it -d consenso_invio=1)"
@@ -1610,6 +1614,14 @@ jobs:
           atteso 'Origin estranea' 403 "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://altro.example' \
             -d "id=$id" -d email=anna@esempio.it -d consenso_invio=1 http://127.0.0.1:4321/api/analisi-email)"
           atteso 'GET' "$(no metodo 405)" "$(chiama)"
+          # Un referto salvato male si scopre prima di registrare il consenso.
+          rotto=GGGGGGGGGGGGGGGGGGGGGG
+          for r in 'null' '{"voci":[{"area":"privacy","semaforo":"giallo"}]}' '{"host":"consensi.esempio.it","voci":"x"}' '{"host":"consensi.esempio.it","voci":[null,{"area":"sparita"}]}'; do
+            sql "insert into site_analyses (id, chiave, host, referto) values ('$rotto', 'x', 'rotto.esempio.it', '$r') on conflict (id) do update set referto = excluded.referto" > /dev/null
+            atteso "referto illeggibile $r" "$(no id 400)" "$(chiama -d "id=$rotto" -d email=anna@esempio.it -d consenso_invio=1 -d consenso_ricontatto=1)"
+          done
+          atteso 'e non registra nessun consenso' '-|f|f|f' "$(riga "id = '$rotto'")"
+          sql "delete from site_analyses where id = '$rotto'" > /dev/null
           atteso 'fin qui niente è registrato' '-|f|f|f' "$(riga "$qui")"
           atteso 'né contato nei limiti' 0 "$(sql "select count(*) from rate_limits where rl_key like 'analisi-email%'")"
 
@@ -1624,10 +1636,11 @@ jobs:
 
           atteso 'quarta richiesta dalla stessa connessione' "$(no limite 429)" "$(chiama -d "id=$id" -d email=carla@esempio.it -d consenso_invio=1)"
           atteso 'l’indirizzo non è nei limiti' 0 "$(sql "select count(*) from rate_limits where rl_key like '%@%'")"
-          # Lo stesso destinatario da connessioni diverse: tre al giorno, maiuscole o no.
+          # Lo stesso destinatario da connessioni diverse: tre al giorno, comunque sia
+          # scritto. «%2B» è il «+».
           azzera
-          for i in 1 2 3; do
-            res=$(chiama -d "id=$id" -d email=Anna@Esempio.it -d consenso_invio=1)
+          for e in Anna@Esempio.it anna%2Buno@esempio.it anna%2Bdue%2Btre@esempio.it; do
+            res=$(chiama -d "id=$id" -d "email=$e" -d consenso_invio=1)
             sql "delete from rate_limits where rl_key like 'analisi-email:%'" > /dev/null
           done
           atteso 'terza per lo stesso destinatario' "$registrata" "$res"
@@ -1645,10 +1658,11 @@ jobs:
           tutte=$(curl -s -b $jar http://127.0.0.1:4321/admin/analisi)
           solo=$(curl -s -b $jar 'http://127.0.0.1:4321/admin/analisi?solo=ricontatto')
           quante() { grep -oF -- "$1" <<<"$2" | wc -l | tr -d ' '; }
-          atteso 'righe in elenco' 4 "$(quante '>consensi.esempio.it</a>' "$tutte")"
+          atteso 'righe in elenco' 6 "$(quante '>consensi.esempio.it</a>' "$tutte")"
           atteso 'da ricontattare' 1 "$(quante '>Da ricontattare<' "$tutte")"
           atteso 'a chi non ha accettato non si scrive' 0 "$(quante 'mailto:bruno' "$tutte")"
-          atteso 'e il motivo è scritto' 1 "$(quante 'non ha accettato di essere ricontattato' "$tutte")"
+          atteso 'e il motivo è scritto' 3 "$(quante 'non ha accettato di essere ricontattato' "$tutte")"
+          atteso 'l’indirizzo non verificato è detto una volta' 1 "$(quante 'L’indirizzo non è verificato' "$tutte")"
           atteso 'il filtro lascia solo chi ha accettato' '1 0' \
             "$(quante '>Da ricontattare<' "$solo") $(quante 'bruno@' "$solo")"
 

@@ -80,6 +80,8 @@ export async function chiamatePsiOggi(): Promise<number> {
 export interface Registrazione {
   /** La riga che ora tiene l'email: può non essere quella chiesta. */
   id: string;
+  /** La riga ha il consenso al ricontatto, di adesso o di prima. */
+  ricontatto: boolean;
   /** Il consenso al ricontatto è di adesso: chi riprova non lo dà una seconda volta. */
   ricontattoNuovo: boolean;
 }
@@ -90,7 +92,8 @@ export interface Registrazione {
  * richieste insieme.
  */
 const REGISTRAZIONE = (tabella: 'site_analyses' | 'copia') =>
-  `${tabella}.id, coalesce(${tabella}.consenso_ricontatto_at = now(), false) AS "ricontattoNuovo"`;
+  `${tabella}.id, ${tabella}.consenso_ricontatto_at IS NOT NULL AS ricontatto,
+   coalesce(${tabella}.consenso_ricontatto_at = now(), false) AS "ricontattoNuovo"`;
 
 /**
  * Lega l'email e i consensi a un referto. Restituisce la riga che ora tiene

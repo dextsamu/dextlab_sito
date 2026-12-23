@@ -10,7 +10,7 @@
  */
 import type { APIRoute } from 'astro';
 import { idValido, leggiAnalisi, registraEmail, segnaInviato } from '../../lib/analisi/archivio.ts';
-import { hostInerte, luci } from '../../lib/analisi/riepilogo.ts';
+import { hostInerte, luci, refertoLeggibile } from '../../lib/analisi/riepilogo.ts';
 import type { Referto } from '../../lib/analisi/tipi.ts';
 import { deriveToken } from '../../lib/crypto.ts';
 import { getSettings, rateLimit } from '../../lib/db.ts';
@@ -36,11 +36,23 @@ const fail = (errore: string, status: number) => json({ ok: false, errore }, sta
 /**
  * Permissiva come nel modulo contatti (contact.ts): la prova vera è la consegna. In più
  * rifiuta i segni che in un'intestazione separano gli indirizzi: qui il destinatario
- * lo sceglie chi scrive, e «altri,io@esempio.it» deve restare uno solo.
+ * lo sceglie chi scrive, e «altri,io@esempio.it» deve restare uno solo. Rifiuta anche i
+ * tre segni che la posta legge come un punto: lo stesso indirizzo scritto in un altro
+ * modo avrebbe un limite tutto suo.
  */
 function isEmail(value: string): boolean {
-  if (value.length > MAX_EMAIL || /[,;:<>()[\]\\"]/.test(value)) return false;
+  if (value.length > MAX_EMAIL || /[,;:<>()[\]\\"\u3002\uff0e\uff61]/.test(value)) return false;
   return /^[^\s@]+@[^\s@.]+(\.[^\s@.]+)+$/.test(value);
+}
+
+/**
+ * La chiave del limite per destinatario. «anna+qualsiasi@…» arriva di solito ad «anna@…»:
+ * senza togliere il «+», ogni variante sarebbe un destinatario nuovo. Derivata con il
+ * nostro segreto: da un hash semplice l'indirizzo si ritrova per tentativi.
+ */
+function chiaveDestinatario(email: string): string {
+  const casella = email.toLowerCase().replace(/\+.*(?=@)/, '');
+  return deriveToken(appSecret(), `analisi-email:${casella}`);
 }
 
 /** L'avviso Telegram passa da `notifyLead`, che vuole la forma di un contatto. */
@@ -86,14 +98,18 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const analisi = await leggiAnalisi(id);
     if (!analisi) return fail('id', 400);
     const { referto } = analisi;
+    // Qui e non al momento di scrivere l'email: un consenso non deve restare registrato
+    // da una richiesta che poi fallisce. Per chi legge vale come un referto scaduto: la
+    // pagina gli dice di rifare l'analisi, che è il rimedio giusto.
+    if (!refertoLeggibile(referto)) {
+      console.error('[analisi] referto salvato illeggibile: richiesta non registrata');
+      return fail('id', 400);
+    }
 
-    // Il secondo limite protegge chi riceve, qualunque sia la connessione. La chiave è
-    // derivata con il nostro segreto: da un hash semplice l'indirizzo si ritrova per
-    // tentativi.
-    const destinatario = deriveToken(appSecret(), `analisi-email:${email.toLowerCase()}`);
+    // Il secondo limite protegge chi riceve, qualunque sia la connessione.
     if (
       !(await rateLimit('analisi-email', 3, 3600, locals.clientIp)) ||
-      !(await rateLimit('analisi-email-dest', 3, 86_400, destinatario))
+      !(await rateLimit('analisi-email-dest', 3, 86_400, chiaveDestinatario(email)))
     ) {
       return fail('limite', 429);
     }
@@ -109,7 +125,7 @@ export const POST: APIRoute = async ({ request, locals }) => {
     // Tutto insieme, come nel modulo contatti. L'avviso parte solo quando il consenso è
     // nuovo, non a ogni tentativo: se non arriva, il contatto è comunque nel pannello.
     const [inviata] = await Promise.all([
-      sendRefertoMail(email, referto, link, posta),
+      sendRefertoMail(email, referto, link, registrata.ricontatto, posta),
       ...(registrata.ricontattoNuovo
         ? [
             notifyLead(telegramConfig(settings), comeLead(email, referto, link)),

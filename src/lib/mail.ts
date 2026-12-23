@@ -10,7 +10,7 @@
  * il lead salvato a database come consegna avvenuta, perché il messaggio è
  * comunque arrivato. Vedi il commento in src/pages/api/contact.ts.
  */
-import nodemailer, { type Transporter } from 'nodemailer';
+import nodemailer, { type SendMailOptions, type Transporter } from 'nodemailer';
 import { mailDefaults, siteUrl } from './env.ts';
 import { setting, settingOn, type Settings } from './db.ts';
 import { calendarioIcs } from './agenda.ts';
@@ -324,41 +324,55 @@ export async function sendCancellationMail(
 }
 
 /**
- * Le due email dell'analisi. Nel log va solo il codice: il messaggio d'errore di un
- * server di posta ripete spesso l'indirizzo del destinatario.
+ * Le due email dell'analisi. Nel log vanno solo quale delle due è e il codice: il
+ * messaggio d'errore di un server di posta ripete spesso l'indirizzo del destinatario.
  */
 async function spedisciAnalisi(
   cfg: MailConfig,
-  dest: string,
-  messaggio: Messaggio,
-  rispondiA?: string
+  quale: string,
+  indirizzi: Pick<SendMailOptions, 'to' | 'replyTo'>,
+  messaggio: Messaggio
 ): Promise<boolean> {
   if (!isMailUsable(cfg)) return false;
   try {
     await createTransport(cfg).sendMail({
       from: { name: cfg.fromName, address: cfg.from },
-      // Come oggetto e non come testo: nodemailer dividerebbe il testo alla virgola, e
-      // un indirizzo solo diventerebbe due destinatari.
-      to: { name: '', address: dest },
-      ...(rispondiA && { replyTo: { name: '', address: rispondiA } }),
+      ...indirizzi,
       ...busta(messaggio, siteUrl()),
     });
     return true;
   } catch (err) {
-    console.warn("[mail] email dell'analisi non inviata:", (err as { code?: string }).code ?? 'errore');
+    console.warn(`[mail] ${quale} non inviato:`, (err as { code?: string }).code ?? 'errore');
     return false;
   }
 }
 
-/** Il referto a chi lo ha chiesto. `false` se la posta non è configurata o l'invio fallisce. */
+/**
+ * L'indirizzo scritto da un visitatore, come oggetto e non come testo: nodemailer
+ * dividerebbe il testo alla virgola, e uno solo diventerebbe due destinatari.
+ */
+const soloQuesto = (address: string) => ({ name: '', address });
+
+/**
+ * Il referto a chi lo ha chiesto. `false` se la posta non è configurata o l'invio fallisce.
+ *
+ * L'email dice di rispondere per non essere ricontattati: la risposta deve arrivare
+ * dove leggo i contatti, che può non essere l'indirizzo da cui il sito spedisce.
+ */
 export function sendRefertoMail(
   dest: string,
   referto: Referto,
   link: string,
+  ricontatto: boolean,
   cfg: MailConfig,
   siteName = 'Dext Lab'
 ): Promise<boolean> {
-  return spedisciAnalisi(cfg, dest, messaggioReferto(referto, link, siteName));
+  return spedisciAnalisi(
+    cfg,
+    'referto al visitatore',
+    { to: soloQuesto(dest), replyTo: cfg.to },
+    messaggioReferto(referto, link, ricontatto, siteName)
+  );
 }
 
 /** L'avviso a me: solo per chi ha accettato di essere ricontattato. */
@@ -369,7 +383,12 @@ export function sendRicontattoNotice(
   cfg: MailConfig,
   siteName = 'Dext Lab'
 ): Promise<boolean> {
-  return spedisciAnalisi(cfg, cfg.to, messaggioRicontatto(email, referto, link, siteName), email);
+  return spedisciAnalisi(
+    cfg,
+    'avviso di ricontatto',
+    { to: cfg.to, replyTo: soloQuesto(email) },
+    messaggioRicontatto(email, referto, link, siteName)
+  );
 }
 
 /**

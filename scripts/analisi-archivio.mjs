@@ -221,6 +221,9 @@ try {
       assert.equal(await nuovo(email, true), false);
       assert.equal(await nuovo(email, false), false);
     }
+    // Chi riprova senza la casella ha comunque il consenso di prima.
+    assert.equal((await registraEmail(id, 'anna@esempio.it', false)).ricontatto, true);
+    assert.equal((await registraEmail(id, 'dario@esempio.it', false)).ricontatto, false);
     // Dato al primo invio: vale anche per la copia appena creata.
     assert.equal(await nuovo('carla@esempio.it', true), true);
     // Due invii insieme: nuovo per uno solo.

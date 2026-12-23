@@ -7,7 +7,7 @@
  */
 import { domainToUnicode } from 'node:url';
 import { PAROLA_SEMAFORO, TITOLI_AREA } from './testi.ts';
-import type { Area, Semaforo } from './tipi.ts';
+import type { Area, Referto, Semaforo } from './tipi.ts';
 
 export interface Luce {
   semaforo: Semaforo;
@@ -24,6 +24,12 @@ export function luci(referto: unknown): Luce[] {
     if (!Object.hasOwn(TITOLI_AREA, area) || !Object.hasOwn(PAROLA_SEMAFORO, semaforo)) return [];
     return [{ semaforo, titolo: TITOLI_AREA[area], parola: PAROLA_SEMAFORO[semaforo] }];
   });
+}
+
+/** C'è abbastanza da scrivere un'email: il sito e almeno un semaforo. */
+export function refertoLeggibile(referto: unknown): referto is Referto {
+  const host = (referto as { host?: unknown } | null)?.host;
+  return typeof host === 'string' && host !== '' && luci(referto).length > 0;
 }
 
 /** «pizzeria-è.it» si salva come «xn--pizzeria--…»: il proprietario non lo riconosce. */
