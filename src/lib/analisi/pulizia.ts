@@ -24,7 +24,7 @@ export function avviaPuliziaAnalisi(): void {
   timer.unref?.();
 }
 
-/** Una pulizia che fallisce non ferma l'altra. */
+/** Una pulizia che fallisce non ferma l'altra: pruneRateLimits scrive da sé il suo errore. */
 export async function puliziaGiornaliera(): Promise<void> {
   try {
     await pulisciScadute();
@@ -32,9 +32,5 @@ export async function puliziaGiornaliera(): Promise<void> {
     // Al giro successivo si riprova.
     console.warn('[analisi] pulizia non riuscita:', (err as Error).message);
   }
-  try {
-    await pruneRateLimits();
-  } catch (err) {
-    console.warn('[rate-limit] pulizia non riuscita:', (err as { code?: string }).code ?? 'errore');
-  }
+  await pruneRateLimits();
 }
