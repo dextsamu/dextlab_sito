@@ -15,6 +15,7 @@
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageLanguage from '../components/PageLanguage.astro';
 import { getSettings, settingOn } from '../lib/db.ts';
+import { pagespeedKey } from '../lib/env.ts';
 import { titolare, identificazione } from '../lib/titolare.ts';
 
 const impostazioni = await getSettings();
@@ -30,6 +31,9 @@ const t = titolare(impostazioni);
   è un errore simmetrico a tacerne uno che riceve.
 */
 const avvisiTelegram = settingOn(impostazioni, 'tg_enabled');
+
+/** Stessa regola: senza la chiave l'analisi non chiama PageSpeed, e a Google non va niente. */
+const usaPagespeed = pagespeedKey() !== '';
 
 /*
   La data si aggiorna a mano, e deve restare a mano: è la data dell'ULTIMA MODIFICA
@@ -72,18 +76,22 @@ const aggiornata = 'dicembre 2026';
       <li>
         <strong>Dall'analisi gratuita del sito</strong>: l'indirizzo della pagina che chiedi di
         analizzare e il referto che ne esce. Il referto non dice chi l'ha chiesto, ma chiunque abbia
-        il link può aprirlo. L'email la salvo solo se chiedi di riceverlo via email, insieme alla data
-        e all'ora dell'invio e dei consensi che dai: uno per l'invio, uno facoltativo per essere
-        ricontattato. Per limitare gli invii conto anche le richieste verso la stessa email: in quel
-        conteggio è salvata come codice, non in chiaro. Se mi scrivi partendo dal referto, il
-        messaggio resta collegato a quel referto.
+        il link può aprirlo. Se nell'indirizzo ci sono dati personali, toglili prima di avviare
+        l'analisi: si leggono nel referto. Chi analizza lo stesso indirizzo entro 24 ore può ricevere
+        lo stesso referto, che può durare 24 mesi se uno di voi accetta di essere ricontattato.
+        L'email la salvo solo se chiedi di riceverlo via email, insieme alla data e all'ora dell'invio
+        e dei consensi che dai: uno per l'invio, uno facoltativo per essere ricontattato. Per limitare
+        gli invii conto anche le richieste verso la stessa email: in quel conteggio è salvata come
+        codice, non in chiaro. Se mi scrivi partendo dal referto, il messaggio resta collegato a quel
+        referto.
       </li>
       <li>
         <strong>Dati tecnici</strong>: indirizzo IP e browser. Per le statistiche di visita
         l'indirizzo IP viene <strong>troncato prima di essere salvato</strong>, e quello completo non
         entra nel database. Resta invece per intero in tre casi, ed è scritto qui perché è la
-        differenza che conta: nei conteggi che limitano le richieste ripetute, insieme a un messaggio
-        del modulo di contatto e insieme a una prenotazione.
+        differenza che conta: nei conteggi che limitano le richieste ripetute (anche la semplice
+        apertura della home ne aggiorna uno), insieme a un messaggio del modulo di contatto e insieme
+        a una prenotazione.
       </li>
       <li>
         <strong>Cookie</strong>: nessuno sulle pagine pubbliche. Vedi il punto 7.
@@ -126,15 +134,14 @@ const aggiornata = 'dicembre 2026';
         gli adempimenti di legge. Puoi chiederne la cancellazione quando vuoi, scrivendo
         all'indirizzo qui sopra: la eseguo.
       </li>
-      {/* I termini di pulisciScadute (archivio.ts); 14 è KEEP in backup.ts e scripts/backup.mjs. */}
+      {/* I termini di pulisciScadute (archivio.ts). */}
       <li>
         <strong>I referti dell'analisi</strong> si cancellano da soli 90 giorni dopo l'analisi, o
         24 mesi dopo se hai accettato di essere ricontattato. Con il referto si cancellano l'email e i
         consensi, e il link smette di funzionare. Se me lo chiedi, scrivendo all'indirizzo qui sopra,
         cancello l'email e i consensi prima della scadenza: per il referto vale allora il termine di
-        90 giorni. Dopo una cancellazione l'email può restare per un po' nei backup del database,
-        finché non escono dagli ultimi 14 che il sito conserva, e negli avvisi che ho già ricevuto
-        (vedi il punto 5).
+        90 giorni. Dopo una cancellazione l'email può restare negli avvisi che ho già ricevuto (vedi
+        il punto 5). Se me lo chiedi, cancello a mano anche quegli avvisi.
       </li>
       {/* Due giorni: uno è l'attesa di pruneRateLimits (db.ts), l'altro il passo di pulizia.ts. */}
       <li>
@@ -144,6 +151,12 @@ const aggiornata = 'dicembre 2026';
       <li>
         <strong>Le statistiche di visita</strong> nascono già senza l'ultima parte dell'indirizzo IP:
         non c'è un dato completo da cancellare in un secondo momento.
+      </li>
+      {/* 14 è KEEP in backup.ts e scripts/backup.mjs. */}
+      <li>
+        <strong>I backup del database</strong> contengono una copia di tutti questi dati, compresi i
+        conteggi con l'indirizzo IP completo. Quello che viene cancellato dal sito può restarci per un
+        po', finché la copia non esce dalle ultime 14 che il sito conserva.
       </li>
     </ul>
 
@@ -156,10 +169,18 @@ const aggiornata = 'dicembre 2026';
           'Le notifiche dei nuovi messaggi arrivano anche su Telegram: a Telegram vengono trasmessi nome, email, oggetto e la parte iniziale del messaggio. Lo stesso vale per le prenotazioni: nome, email, il telefono se lo scrivi, le note se le aggiungi, giorno, ora e durata della call.'
       } Non vengono venduti né ceduti per marketing, e non c'è nessuna profilazione pubblicitaria.
     </p>
+    {
+      usaPagespeed && (
+        <p>
+          Per misurare la velocità, l'analisi gratuita manda a Google (servizio PageSpeed Insights)
+          l'indirizzo della pagina analizzata, e Google la apre dai propri server. Google riceve
+          l'indirizzo completo, compreso quello che segue il "?". Non riceve il tuo indirizzo IP né
+          l'email che lasci per il referto: la richiesta parte dal server di questo sito, non dal tuo
+          browser.
+        </p>
+      )
+    }
     <p>
-      Per misurare la velocità, l'analisi gratuita manda a Google (servizio PageSpeed Insights)
-      l'indirizzo della pagina analizzata, e Google la apre dai propri server. Di te non riceve altro,
-      né l'indirizzo IP né l'email: la richiesta parte dal server di questo sito, non dal tuo browser.
       Il referto via email e, se accetti di essere ricontattato, l'avviso che ricevo io passano dallo
       stesso servizio di posta delle notifiche.
     </p>

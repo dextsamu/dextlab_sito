@@ -2663,12 +2663,18 @@ jobs:
           #    prenotazione chiede anche il telefono, e prima non era scritto da
           #    nessuna parte: un dato raccolto e non dichiarato è il caso che l'art.
           #    13 vuole escludere.
-          #    Con l'analisi gratuita si aggiungono chi riceve l'indirizzo della pagina
-          #    e per quanto resta il referto: gli stessi termini di pulisciScadute.
-          for atteso in 'telefono' 'giorno e l' 'troncato' 'PageSpeed' '90 giorni' '24 mesi'; do
+          #    Con l'analisi gratuita si aggiunge per quanto resta il referto: gli
+          #    stessi termini di pulisciScadute.
+          for atteso in 'telefono' 'giorno e l' 'troncato' '90 giorni' '24 mesi'; do
             grep -qF "$atteso" <<<"$priv" && echo "  ok    l'informativa nomina: $atteso" \
               || { echo "::error::l'informativa non nomina: $atteso"; fail=1; }
           done
+
+          # 7. Come per Telegram: qui PAGESPEED_API_KEY non c'è, a Google non va
+          #    niente, e l'informativa non deve nominarlo.
+          grep -qF 'PageSpeed' <<<"$priv" \
+            && { echo "::error::PageSpeed nominato senza la chiave che lo fa chiamare"; fail=1; } \
+            || echo "  ok    senza chiave non nomina PageSpeed"
           exit $fail
 
       - name: Backup e ripristino su database vuoto
