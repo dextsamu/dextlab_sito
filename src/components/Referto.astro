@@ -167,6 +167,9 @@ const data = Number.isNaN(creato.getTime())
           </div>
         ))}
 
+        {/* Tutti i codici sono spariti dai testi: la card non resta vuota. */}
+        {v.testi.length === 0 && !v.valori.tracciatori && <p>Per questo controllo non ci sono altri dettagli.</p>}
+
         {v.valori.tracciatori && (
           <p class="rf-servizi">
             <span>Servizi trovati:</span> <strong>{v.valori.tracciatori}</strong>

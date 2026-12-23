@@ -1524,7 +1524,7 @@ jobs:
             {"area":"velocita","semaforo":"rosso","codici":["velocita-lenta"],"valori":{"punteggio":"31","lcp":"8,4"}},
             {"area":"telefono","semaforo":"giallo","codici":["telefono-testi-piccoli","codice-sparito"],"valori":{}},
             {"area":"google","semaforo":"verde","codici":["google-ok"],"valori":{}},
-            {"area":"sicurezza","semaforo":"verde","codici":["sicurezza-ok"],"valori":{}},
+            {"area":"sicurezza","semaforo":"giallo","codici":["codice-sparito"],"valori":{}},
             {"area":"privacy","semaforo":"nd","codici":["privacy-non-letta"],"valori":{}},
             {"area":"area-sparita","semaforo":"rosso","codici":[],"valori":{}}]}'
           sql "insert into site_analyses (id, chiave, host, referto, email) values ('$id', 'https://prova.esempio.it', 'prova.esempio.it', '$referto', 'riservata@esempio.it')" > /dev/null
@@ -1539,6 +1539,13 @@ jobs:
           testa=$(curl -s -D - -o /dev/null "$base/analisi/$id" | tr -d '\r')
           uguale 'nessuna copia in cache' 1 "$(grep -ciE '^cache-control: private, no-store$' <<<"$testa")"
           uguale "l'id non va ad altri siti" 1 "$(grep -ciE '^referrer-policy: same-origin$' <<<"$testa")"
+
+          # L'intestazione in produzione la riscrive il proxy: conta anche il <meta>.
+          for p in "$id" abc BBBBBBBBBBBBBBBBBBBBBB; do
+            uguale "il meta referrer su /analisi/$p" 1 \
+              "$(quante '<meta name="referrer" content="same-origin">' "$(curl -s "$base/analisi/$p")")"
+          done
+          uguale "un'area senza frasi note lo dice" 1 "$(quante 'non ci sono altri dettagli' "$html")"
 
           uguale 'id con la forma sbagliata' 404 "$(stato /analisi/abc)"
           uguale 'referto che non esiste' 410 "$(stato /analisi/BBBBBBBBBBBBBBBBBBBBBB)"

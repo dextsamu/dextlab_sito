@@ -463,6 +463,7 @@
     'Riepilogo dei controlli': 'Summary of the checks',
     'Punteggio di velocità di Google, su 100': 'Google’s speed score, out of 100',
     'Il contenuto principale compare dopo': 'The main content appears after', 'secondi': 'seconds',
+    'Per questo controllo non ci sono altri dettagli.': 'There are no further details for this check.',
     'Cosa rischi': 'What you risk', 'Servizi trovati:': 'Services found:',
     'Questo è un controllo automatico di una sola pagina: non è un parere legale né una verifica completa del sito.': 'This is an automatic check of a single page: it is neither legal advice nor a complete audit of the website.',
     'Per il suo test Google apre la pagina dai propri server: un sito può mostrargli qualcosa di diverso da quello che vedi tu, per esempio il banner dei cookie.': 'For its test Google opens the page from its own servers: a website may show it something different from what you see, for example the cookie banner.',

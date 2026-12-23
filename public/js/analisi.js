@@ -112,6 +112,8 @@
     });
     // I messaggi li dà la pagina, nella lingua scelta, e non il browser nella sua.
     modulo.noValidate = true;
+    // Firefox, ricaricando durante un'analisi, ripristina anche il pulsante spento.
+    bottone.disabled = false;
 
     // Chi torna indietro dal referto può ritrovare la pagina com'era, ferma a metà.
     window.addEventListener('pageshow', (e) => {

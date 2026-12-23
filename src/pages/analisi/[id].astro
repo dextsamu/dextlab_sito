@@ -66,6 +66,8 @@ const avviso = AVVISI[stato];
   noindex={true}
   bodyClass="corpo-referto"
 >
+  {/* Ripete l'intestazione: in produzione il proxy ne mette una sua al posto della nostra. */}
+  <meta slot="head" name="referrer" content="same-origin" />
   <div class="bg-grid" aria-hidden="true"></div>
   <div class="bg-glow glow-1" aria-hidden="true"></div>
 
