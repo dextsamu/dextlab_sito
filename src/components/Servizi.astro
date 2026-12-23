@@ -1,4 +1,6 @@
 ---
+import { pagespeedKey } from '../lib/env.ts';
+
 interface Props {
   /**
    * Vero quando la pagina del servizio protezione dati è pubblicata: la quinta
@@ -145,7 +147,14 @@ const { mostraDpo = false } = Astro.props;
     <form class="sv-analisi an-pannello reveal" action="/analisi" method="GET" aria-labelledby="sv-analisi-titolo">
       <div class="sv-analisi-testo">
         <h3 id="sv-analisi-titolo">Il tuo sito ha già qualche anno?</h3>
-        <p>Scopri in un minuto cosa non va: velocità, Google, sicurezza e privacy.</p>
+        {/* Senza la chiave di PageSpeed la velocità non si misura, e qui non si promette. */}
+        <p>
+          {
+            pagespeedKey() !== ''
+              ? 'Scopri in un minuto cosa non va: velocità, Google, sicurezza e privacy.'
+              : 'Scopri in un minuto cosa non va: uso da telefono, Google, sicurezza e privacy.'
+          }
+        </p>
       </div>
       <div class="field">
         <input

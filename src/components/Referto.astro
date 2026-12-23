@@ -32,6 +32,9 @@ const voci = (referto.voci ?? [])
     testi: (v.codici ?? []).filter((c) => Object.hasOwn(TESTI, c)).map((c) => TESTI[c]!),
   }));
 
+// La nota sul test di Google vale solo se quel test ha dato una velocità.
+const velocitaMisurata = voci.some((v) => v.area === 'velocita' && v.semaforo !== 'nd');
+
 // Quanti per colore, dal più grave: la prima cosa che si vuole sapere.
 const ORDINE: Semaforo[] = ['rosso', 'giallo', 'verde', 'nd'];
 const conteggi = ORDINE.map((semaforo) => ({
@@ -183,7 +186,7 @@ const data = Number.isNaN(creato.getTime())
 <div class="rf-note">
   <p>Questo è un controllo automatico di una sola pagina: non è un parere legale né una verifica completa del sito.</p>
   {
-    referto.psi && (
+    velocitaMisurata && (
       <p>Per il suo test Google apre la pagina dai propri server: un sito può mostrargli qualcosa di diverso da quello che vedi tu, per esempio il banner dei cookie.</p>
     )
   }

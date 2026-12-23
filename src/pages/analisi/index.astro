@@ -11,6 +11,9 @@
  *
  * Tutti i messaggi sono già nel markup, nascosti: i18n.js li traduce insieme al
  * resto, e analisi.js decide solo quale si vede.
+ *
+ * Senza PAGESPEED_API_KEY la velocità non si misura: la pagina non la promette e non
+ * nomina l'invio a Google. Con la chiave i testi interi tornano al riavvio.
  */
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageLanguage from '../../components/PageLanguage.astro';
@@ -18,6 +21,7 @@ import IconaAnalisi from '../../components/IconaAnalisi.astro';
 import { TITOLI_AREA } from '../../lib/analisi/testi.ts';
 import type { Area } from '../../lib/analisi/tipi.ts';
 import { versioned } from '../../lib/assets.ts';
+import { pagespeedKey } from '../../lib/env.ts';
 
 const url = (Astro.url.searchParams.get('url') ?? '').slice(0, 2048);
 
@@ -28,11 +32,16 @@ const CONTROLLI: Record<Area, string> = {
   sicurezza: 'Connessione protetta e certificato.',
   privacy: 'Cosa si carica appena si apre la pagina.',
 };
+
+const conVelocita = pagespeedKey() !== '';
+const aree = (Object.keys(CONTROLLI) as Area[]).filter((a) => conVelocita || a !== 'velocita');
 ---
 
 <BaseLayout
   title="Analisi gratuita del tuo sito — Dext Lab"
-  description="Scrivi l’indirizzo del tuo sito e scopri gratis come va su velocità, telefono, Google, sicurezza e privacy. Il referto è subito online, senza registrazione."
+  description={conVelocita
+    ? 'Scrivi l’indirizzo del tuo sito e scopri gratis come va su velocità, telefono, Google, sicurezza e privacy. Il referto è subito online, senza registrazione.'
+    : 'Scrivi l’indirizzo del tuo sito e scopri gratis come va su telefono, Google, sicurezza e privacy. Il referto è subito online, senza registrazione.'}
   path="/analisi"
 >
   <div class="bg-grid" aria-hidden="true"></div>
@@ -44,7 +53,13 @@ const CONTROLLI: Record<Area, string> = {
     <header class="an-testa">
       <span class="eyebrow">Analisi gratuita</span>
       <h1>Come sta il tuo <span class="grad">sito?</span></h1>
-      <p>Scrivi l’indirizzo: controllo cinque cose che contano per chi ti cerca e ti dico cosa ho trovato, in parole semplici.</p>
+      <p>
+        {
+          conVelocita
+            ? 'Scrivi l’indirizzo: controllo cinque cose che contano per chi ti cerca e ti dico cosa ho trovato, in parole semplici.'
+            : 'Scrivi l’indirizzo: controllo quattro cose che contano per chi ti cerca e ti dico cosa ho trovato, in parole semplici.'
+        }
+      </p>
     </header>
 
     <form class="an-modulo" id="analisi-form" action="/analisi" method="GET">
@@ -105,7 +120,7 @@ const CONTROLLI: Record<Area, string> = {
       </div>
       <ol>
         {
-          (Object.keys(CONTROLLI) as Area[]).map((area) => (
+          aree.map((area) => (
             <li data-fase={area}>
               <span class="rf-icona">
                 <IconaAnalisi nome={area} />
@@ -130,7 +145,13 @@ const CONTROLLI: Record<Area, string> = {
     </section>
 
     <p class="an-nota">
-      <span>Analizzo solo la pagina che scrivi. Il suo indirizzo viene inviato a Google per il test di velocità.</span>{' '}
+      <span>
+        {
+          conVelocita
+            ? 'Analizzo solo la pagina che scrivi. Il suo indirizzo viene inviato a Google per il test di velocità.'
+            : 'Analizzo solo la pagina che scrivi.'
+        }
+      </span>{' '}
       <a href="/privacy">Privacy Policy</a>
     </p>
   </main>

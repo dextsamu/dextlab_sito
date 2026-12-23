@@ -1523,6 +1523,10 @@ jobs:
           uguale 'il modulo' 1 "$(quante 'id="analisi-form"' "$html")"
           uguale 'il campo' 1 "$(quante 'name="url"' "$html")"
           uguale '/analisi si può indicizzare' 0 "$(quante 'content="noindex"' "$html")"
+          # Qui PAGESPEED_API_KEY non c'è: la velocità non si misura e la pagina non la promette.
+          uguale 'senza chiave, quattro controlli e il referto' 5 "$(quante 'data-fase=' "$html")"
+          uguale 'e ne dichiara quattro' 1 "$(quante 'controllo quattro cose' "$html")"
+          uguale 'senza chiave non promette la velocità' 0 "$(grep -ciF 'velocit' <<<"$html" || true)"
           uguale "la home non carica analisi.js" 0 "$(quante 'analisi.js' "$(curl -s "$base/")")"
 
           id=AAAAAAAAAAAAAAAAAAAAAA
@@ -1540,6 +1544,7 @@ jobs:
           uguale 'il referto risponde' 200 "$(stato "/analisi/$id")"
           uguale 'noindex' 1 "$(quante 'content="noindex"' "$html")"
           uguale 'cinque aree' 5 "$(quante 'data-area=' "$html")"
+          uguale 'con la velocità misurata, la nota sul test di Google' 1 "$(quante 'Per il suo test Google' "$html")"
           uguale 'un solo «cosa rischi» aperto, quello del rosso' 1 "$(quante '<details open' "$html")"
           uguale "il modulo dell'email" 1 "$(quante 'id="referto-email-form"' "$html")"
           uguale "l'email della riga non esce" 0 "$(quante 'riservata' "$html")"
@@ -1557,6 +1562,9 @@ jobs:
           uguale 'id con la forma sbagliata' 404 "$(stato /analisi/abc)"
           uguale 'referto che non esiste' 410 "$(stato /analisi/BBBBBBBBBBBBBBBBBBBBBB)"
           uguale 'e lo dice' 1 "$(curl -s "$base/analisi/BBBBBBBBBBBBBBBBBBBBBB" | grep -c '<h1>Referto scaduto</h1>')"
+
+          sql "update site_analyses set referto = jsonb_set(referto, '{voci,0,semaforo}', '\"nd\"') where id = '$id'" > /dev/null
+          uguale 'senza velocità misurata, nessuna nota' 0 "$(quante 'Per il suo test Google' "$(curl -s "$base/analisi/$id")")"
 
           mappa=$(curl -s "$base/sitemap.xml")
           uguale '/analisi è nella sitemap' 1 "$(quante '/analisi</loc>' "$mappa")"
@@ -1595,6 +1603,8 @@ jobs:
           home=$(curl -s "$base/")
           uguale 'il modulo' 1 "$(quante '<form[^>]*action="/analisi"[^>]*method="GET"' "$home")"
           uguale 'le voci nel menu e in fondo alla pagina' 2 "$(quante '<a href="/analisi"[^>]*>Analisi gratuita</a>' "$home")"
+          uguale 'senza chiave PageSpeed non promette la velocità' 1 \
+            "$(quante 'cosa non va: uso da telefono, Google, sicurezza e privacy\.' "$home")"
           # Due campi non trovati sarebbero uguali fra loro.
           uguale 'il campo si trova' 1 "$(quante '<input[^>]*name="url"' "$(campo "$home")")"
           uguale 'il campo è quello di /analisi' "$(campo "$(curl -s "$base/analisi")")" "$(campo "$home")"

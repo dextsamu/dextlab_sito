@@ -56,6 +56,9 @@
     'Il tuo sito ha già qualche anno?': 'Is your website a few years old?',
     'Scopri in un minuto cosa non va: velocità, Google, sicurezza e privacy.':
       'Find out in a minute what is wrong: speed, Google, security and privacy.',
+    // la stessa frase senza PAGESPEED_API_KEY
+    'Scopri in un minuto cosa non va: uso da telefono, Google, sicurezza e privacy.':
+      'Find out in a minute what is wrong: use on phones, Google, security and privacy.',
     // risultati: il valore per il cliente, non il codice di questo sito
     // lavori
     'Lavori': 'Work', 'Siti che sono': 'Sites that are', 'online adesso': 'online right now',
@@ -469,6 +472,10 @@
     'Cosa si carica appena si apre la pagina.': 'What loads as soon as the page opens.',
     'Il tuo referto': 'Your report', 'Si apre da solo appena è pronto.': 'It opens by itself as soon as it is ready.',
     'Analizzo solo la pagina che scrivi. Il suo indirizzo viene inviato a Google per il test di velocità.': 'I only check the page you enter. Its address is sent to Google for the speed test.',
+    // le stesse frasi senza PAGESPEED_API_KEY
+    'Scrivi l’indirizzo del tuo sito e scopri gratis come va su telefono, Google, sicurezza e privacy. Il referto è subito online, senza registrazione.': 'Enter your website address and find out for free how it does on mobile, Google, security and privacy. The report is online right away, no registration.',
+    'Scrivi l’indirizzo: controllo quattro cose che contano per chi ti cerca e ti dico cosa ho trovato, in parole semplici.': 'Enter the address: I check four things that matter to people looking for you and tell you what I found, in plain words.',
+    'Analizzo solo la pagina che scrivi.': 'I only check the page you enter.',
     // /analisi/<id>
     'Il referto del sito — Dext Lab': 'Website report — Dext Lab',
     'Il risultato dell’analisi gratuita di un sito: velocità, telefono, Google, sicurezza e privacy.': 'The result of a free website check: speed, mobile, Google, security and privacy.',
