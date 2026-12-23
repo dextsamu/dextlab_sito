@@ -436,7 +436,7 @@
     // /analisi
     'Analisi gratuita del tuo sito — Dext Lab': 'Free check of your website — Dext Lab',
     'Scrivi l’indirizzo del tuo sito e scopri gratis come va su velocità, telefono, Google, sicurezza e privacy. Il referto è subito online, senza registrazione.': 'Enter your website address and find out for free how it does on speed, mobile, Google, security and privacy. The report is online right away, no registration.',
-    'Analisi gratuita': 'Free check',
+    'Analisi gratuita': 'Free site check',
     'Come sta il tuo': 'How is your', 'sito?': 'website doing?',
     'Scrivi l’indirizzo: controllo cinque cose che contano per chi ti cerca e ti dico cosa ho trovato, in parole semplici.': 'Enter the address: I check five things that matter to people looking for you and tell you what I found, in plain words.',
     'Il tuo sito, es. miosito.it': 'Your website, e.g. mysite.com',
