@@ -61,7 +61,7 @@ function isPreviewRequest(url: URL): boolean {
 function senzaDatiAnalisi(indirizzo: string): string {
   return indirizzo
     .replace(/(\/analisi\/|[?&]analisi=)[^/?&#]+/g, '$1referto')
-    .replace(/(\/analisi\/?\?(?:[^#]*&)?url=)[^&#]*/g, '$1sito');
+    .replace(/\/analisi\/?\?[^#]*/g, (q) => q.replace(/([?&]url=)[^&]*/g, '$1sito'));
 }
 
 /**

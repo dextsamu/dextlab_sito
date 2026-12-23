@@ -63,14 +63,14 @@ export const POST: APIRoute = async ({ request, locals }) => {
     const recente = await cercaRecente(valido.chiave);
     if (recente) return json({ ok: true, id: recente });
 
-    // Anche questo prima del limite: chi trova tutto occupato non perde un tentativo.
+    if (!(await rateLimit('analisi', 5, 3600, locals.clientIp))) return fail('limite', 429);
+
+    // Dopo il limite: chi l'ha superato non deve poter occupare i posti degli altri.
     libera = occupaPosto();
     if (!libera) {
       console.warn('[analisi] troppe analisi insieme: richiesta rifiutata');
       return fail('servizio', 503);
     }
-
-    if (!(await rateLimit('analisi', 5, 3600, locals.clientIp))) return fail('limite', 429);
 
     // Si conta anche senza chiave PSI: le due letture qui sopra tacciono se il
     // database è fermo, questa no, e ferma tutto prima di chiamare chiunque.

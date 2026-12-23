@@ -1577,9 +1577,9 @@ jobs:
           curl -s -o /dev/null -e "$base/analisi/$id" "$base/?analisi=$id"
           curl -s -o /dev/null -e "$base/?analisi=$id" "$base/termini"
           # Senza JavaScript il sito scritto dal visitatore resta in ?url=.
-          curl -s -o /dev/null -e "$base/analisi?x=1&url=sito-segreto.it&y=2" "$base/termini"
+          curl -s -o /dev/null -e "$base/analisi?url=segreto.it&x=1&url=sito-segreto.it&y=2" "$base/termini"
           uguale "nessun sito analizzato nelle statistiche" '0 1' \
-            "$(sql "select count(*) filter (where referer like '%segreto%') || ' ' || count(*) filter (where referer like '%/analisi?x=1&url=sito&y=2') from visits")"
+            "$(sql "select count(*) filter (where referer like '%segreto%') || ' ' || count(*) filter (where referer like '%/analisi?url=sito&x=1&url=sito&y=2') from visits")"
           uguale "nessun id nelle statistiche" 0 "$(sql "select count(*) from visits where path like '%$id%' or referer like '%$id%'")"
           uguale 'ma le visite ai referti si contano' t "$(sql "select count(*) > 0 from visits where path = '/analisi/referto'")"
 

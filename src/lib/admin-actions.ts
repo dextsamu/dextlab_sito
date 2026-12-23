@@ -1,8 +1,9 @@
 /**
  * Guardia di accesso e gestione delle azioni POST del pannello.
  *
- * Le pagine admin seguono sempre lo schema POST → elabora → redirect, così un
- * refresh del browser non ripropone l'ultima azione.
+ * Le pagine admin seguono lo schema POST → elabora → redirect, così un refresh del
+ * browser non ripropone l'ultima azione. Fa eccezione la ricerca in Analisi, che
+ * risponde direttamente: l'email cercata non può passare dall'indirizzo.
  */
 import type { APIContext } from 'astro';
 import { isLoggedIn, verifyCsrf } from './auth.ts';

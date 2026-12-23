@@ -43,9 +43,9 @@ ENV NODE_ENV=production \
     PORT=4321 \
     BACKUP_DIR=/app/data/backups
 
-# Node risolve i nomi dei siti con 4 thread, gli stessi che usano file e
-# compressione. Nell'analisi gratuita i nomi li scrive il visitatore: pochi domini
-# lenti a rispondere li terrebbero tutti occupati e il sito intero aspetterebbe.
+# Node risolve i nomi con al più metà dei suoi thread, che di base sono 4. Nell'analisi
+# gratuita i nomi li scrive il visitatore: due domini lenti a rispondere farebbero
+# aspettare ogni altro nome da risolvere, compresi il database e il server di posta.
 # Va qui e non nel codice, perché Node lo legge all'avvio.
 ENV UV_THREADPOOL_SIZE=32
 
