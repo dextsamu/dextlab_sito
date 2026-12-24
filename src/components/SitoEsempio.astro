@@ -1,0 +1,136 @@
+---
+/**
+ * Un sito d'esempio di «Scrivi il nome»: il disegno che nasce accanto al campo.
+ *
+ * Cinque attività, cinque disegni diversi. Il markup sta solo qui: la pagina rende
+ * il primo, gli altri aspettano in un <template> e nome.js li copia. Lo stesso
+ * blocco si vede prima come linea di progetto e poi a colori; `data-b` segna i
+ * pezzi che compaiono uno dopo l'altro, `data-n` i punti in cui va il nome,
+ * `data-en` il testo inglese (qui non passa dal dizionario di i18n.js, perché i
+ * nodi nascono e spariscono).
+ *
+ * Tutto è disegnato in em su una misura data dal contenitore: lo stesso sito sta
+ * nella finestra grande e nel telefono. Niente link e niente titoli veri: è una
+ * figura, e per chi usa uno screen reader è nascosta.
+ */
+import type { Chiave } from '../lib/nome.ts';
+
+interface Props {
+  tipo: Chiave;
+  nome: string;
+}
+
+const { tipo, nome } = Astro.props;
+
+/* Il piatto di pasta: quindici fili a spirale. Calcolati, perché scritti a mano
+   sarebbero quindici righe di numeri che nessuno saprebbe ritoccare. */
+const fili = Array.from({ length: 15 }, (_, i) => {
+  const r = 18 + i * 4.6;
+  const inizio = i * 0.9;
+  const punto = (g: number) =>
+    `${Math.round(200 + Math.cos(g) * r * (1 + 0.1 * Math.sin(i)))} ${Math.round(200 + Math.sin(g) * r * 0.94)}`;
+  return {
+    d: `M${punto(inizio)}A${Math.round(r)} ${Math.round(r * 0.94)} ${i * 13} 1 1 ${punto(inizio + 5.4)}`,
+    colore: ['#f6c655', '#eeb23c', '#ffdc86'][i % 3],
+  };
+});
+const pomodori = [[160, 170, 19], [236, 158, 16], [222, 236, 20], [168, 240, 14]] as const;
+const foglie = [[196, 196, -30], [214, 188, 35], [198, 178, 92]] as const;
+
+const giorni = [['Lun', 'Mon'], ['Mar', 'Tue'], ['Mer', 'Wed'], ['Gio', 'Thu']];
+const ore = ['9:00', '9:30', '10:00', '9:00', '11:00', '15:30', '10:30', '14:00', '16:00', '17:00', '15:00', '17:30'];
+const ordini = [
+  ['Rossi M.', 'Tagliando completo', 'Full service', true],
+  ['Bianchi L.', 'Cambio gomme', 'Tyre change', false],
+  ['Verdi A.', 'Freni anteriori', 'Front brakes', true],
+  ['Neri P.', 'Revisione', 'Inspection', false],
+] as const;
+---
+
+{tipo === 'ristorante' && (
+  <div class="es es-rist">
+    <div class="mn"><b data-b data-n>{nome}</b><div><span data-b data-en="Menu">Menu</span><span data-b data-en="Wines">Vini</span><span data-b data-en="Find us">Dove siamo</span></div></div>
+    <div class="cp">
+      <strong class="ti" data-b data-n>{nome}</strong>
+      <p data-b data-en="Home cooking, pasta made every morning.">Cucina di casa, pasta fatta la mattina.</p>
+      <span class="bt" data-b data-en="Book a table">Prenota un tavolo</span>
+    </div>
+    <div class="fg" data-b>
+      <svg viewBox="0 0 400 400">
+        <circle cx="200" cy="208" r="192" fill="#8d1f0e" opacity=".5" />
+        <circle cx="200" cy="200" r="190" fill="#fffaf0" />
+        <circle cx="200" cy="200" r="142" fill="#f3e7d2" />
+        <circle cx="200" cy="200" r="126" fill="#fffaf0" />
+        {fili.map((f) => <path d={f.d} fill="none" stroke={f.colore} stroke-width="7" stroke-linecap="round" />)}
+        {pomodori.map(([x, y, r]) => (
+          <Fragment><circle cx={x} cy={y} r={r} fill="#e4401f" /><circle cx={x - r / 3} cy={y - r / 3} r={r / 4} fill="#ff8f70" /></Fragment>
+        ))}
+        {foglie.map(([x, y, g]) => (
+          <g transform={`translate(${x} ${y}) rotate(${g})`}><path d="M0 0C10-20 34-22 48 0 34 20 10 18 0 0Z" fill="#3f8f3a" /><path d="M4 0H42" stroke="#2a6a2a" stroke-width="2" /></g>
+        ))}
+      </svg>
+    </div>
+  </div>
+)}
+
+{tipo === 'negozio' && (
+  <div class="es es-neg">
+    <div class="mn"><b data-b data-n>{nome}</b><div><span data-b data-en="New in">Novità</span><span data-b data-en="Gifts">Regali</span><span data-b data-en="Basket">Carrello</span></div></div>
+    <div class="cp">
+      <strong class="ti" data-b data-n>{nome}</strong>
+      <p data-b data-en="Lovely things, picked one by one. Order here, collect whenever you like.">Cose belle scelte una per una. Le ordini qui, le ritiri quando vuoi.</p>
+      <span class="bt" data-b data-en="See what's new">Guarda le novità</span>
+    </div>
+    <div class="fila">
+      <div data-b><svg viewBox="0 0 120 140" preserveAspectRatio="xMidYMax meet"><path d="M38 52C38 14 82 14 82 52" fill="none" stroke="#7a2410" stroke-width="8" /><path d="M14 48H106L116 140H4Z" fill="#fff3e6" /><path d="M14 48H106L108 66H12Z" fill="#ffd9c2" /><circle cx="60" cy="92" r="11" fill="#ff7f50" /></svg></div>
+      <div data-b><svg viewBox="0 0 120 140" preserveAspectRatio="xMidYMax meet"><path d="M60 62C52 34 36 24 26 6M60 62C62 30 74 22 72 2M60 62C70 40 88 34 98 18" fill="none" stroke="#5b8a4c" stroke-width="5" /><circle cx="26" cy="8" r="9" fill="#ff7f50" /><circle cx="72" cy="6" r="8" fill="#ffd166" /><circle cx="98" cy="20" r="9" fill="#7b3f8c" /><path d="M42 58H78C74 78 100 92 96 116 94 132 84 140 60 140S26 132 24 116C20 92 46 78 42 58Z" fill="#3f8f9c" /></svg></div>
+      <div data-b><svg viewBox="0 0 120 140" preserveAspectRatio="xMidYMax meet"><path d="M60 14C74 30 70 44 60 46 50 44 46 30 60 14Z" fill="#ffd166" /><path d="M60 46V60" stroke="#2c1230" stroke-width="4" /><rect x="26" y="60" width="68" height="80" rx="8" fill="#f6c9bd" /><rect x="26" y="88" width="68" height="28" fill="#fff3e6" /></svg></div>
+      <div data-b><svg viewBox="0 0 120 140" preserveAspectRatio="xMidYMax meet"><path d="M84 76C118 70 116 116 80 112" fill="none" stroke="#2c1230" stroke-width="9" /><path d="M14 64H90V104C90 128 76 140 52 140S14 128 14 104Z" fill="#c4331d" /><path d="M14 80H90V92H14Z" fill="#fff3e6" /><path d="M40 52C30 40 50 34 40 20M62 52C52 40 72 34 62 20" fill="none" stroke="#fff3e6" stroke-width="5" stroke-linecap="round" /></svg></div>
+    </div>
+  </div>
+)}
+
+{tipo === 'studio' && (
+  <div class="es es-stu">
+    <div class="mn"><b data-b data-n>{nome}</b></div>
+    <div class="cp">
+      <strong class="ti" data-b data-n>{nome}</strong>
+      <p data-b data-en="Book your first meeting here, no phone call needed.">Il primo incontro si prenota da qui, senza telefonare.</p>
+      <span class="bt" data-b data-en="Book a meeting">Prenota un incontro</span>
+    </div>
+    <div class="ag">
+      <b data-b data-en="Choose when to come">Scegli quando venire</b>
+      <div class="ore">
+        {giorni.map(([it, en]) => <span class="g" data-en={en}>{it}</span>)}
+        {ore.map((o, i) => <span data-b class:list={[{ k: i === 6 }]}>{o}</span>)}
+      </div>
+    </div>
+  </div>
+)}
+
+{tipo === 'artigiano' && (
+  <div class="es es-art">
+    <div class="mn"><b data-b data-n>{nome}</b><div><span data-b data-en="Work">Lavori</span><span data-b data-en="How I work">Come lavoro</span><span data-b data-en="Contact">Contatti</span></div></div>
+    <div class="fg" data-b>
+      <svg viewBox="0 0 220 300"><path d="M44 8 62 6 78 168 58 170ZM150 6 168 8 176 168 156 170Z" fill="#7a431a" /><path d="M50 26H164L166 50H52ZM54 66H167L169 90H57ZM58 106H170L172 128H60Z" fill="#a8622c" /><path d="M40 164H186L206 190H22Z" fill="#c67a3c" /><path d="M22 190H206V204H22Z" fill="#8f5122" /><path d="M28 204H46L38 296H24ZM182 204H200L206 296H192ZM66 204H80L78 268H68ZM150 204H164L164 268H154Z" fill="#7a431a" /><path d="M36 240H194V250H36Z" fill="#8f5122" /></svg>
+    </div>
+    <div class="cp">
+      <strong class="ti" data-b data-n>{nome}</strong>
+      <p data-b data-en="Custom furniture, from drawing to fitting.">Mobili su misura, dal disegno al montaggio.</p>
+      <span class="bt" data-b data-en="Send me the measurements">Mandami le misure</span>
+    </div>
+  </div>
+)}
+
+{tipo === 'gestionale' && (
+  <div class="es es-ges">
+    <div class="la"><b data-b data-n>{nome}</b><span class="on" data-b data-en="Orders">Ordini</span><span data-b data-en="Customers">Clienti</span><span data-b data-en="Stock">Magazzino</span><span data-b data-en="Invoices">Fatture</span></div>
+    <div class="co">
+      <strong class="ti" data-b data-en="Today's orders">Ordini di oggi</strong>
+      <div class="gr" data-b>{[38, 55, 46, 70, 62, 92, 58].map((h) => <i style={`height:${h}%`}></i>)}</div>
+      {ordini.map(([chi, it, en, pronto]) => (
+        <div class="ri" data-b><span>{chi}</span><span data-en={en}>{it}</span><em class:list={[{ a: !pronto }]} data-en={pronto ? 'Ready' : 'In progress'}>{pronto ? 'Pronto' : 'In corso'}</em></div>
+      ))}
+    </div>
+  </div>
+)}

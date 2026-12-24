@@ -34,46 +34,6 @@
     });
   }
 
-  /* Siti dell'hero
-     ---------------
-     Senza JavaScript si vede il primo sito, con il suo link: basta. Con lo
-     script le voci diventano schede, con frecce, Home ed End da tastiera. Gli
-     id hanno un prefisso loro per non scontrarsi con quelli della vetrina. */
-  document.querySelectorAll('[data-hero-siti]').forEach((box) => {
-    const nav = box.querySelector('.siti-nav');
-    const tabs = [...box.querySelectorAll('[data-siti-tab]')];
-    const panels = [...box.querySelectorAll('[data-siti-panel]')];
-    if (!nav || tabs.length !== panels.length) return;
-    nav.setAttribute('role', 'tablist');
-    const activate = (index, moveFocus) => {
-      const next = (index + tabs.length) % tabs.length;
-      tabs.forEach((tab, i) => {
-        const active = i === next;
-        tab.id = `siti-tab-${i + 1}`;
-        panels[i].id = `siti-panel-${i + 1}`;
-        tab.setAttribute('role', 'tab');
-        tab.setAttribute('aria-selected', String(active));
-        tab.setAttribute('aria-controls', panels[i].id);
-        tab.tabIndex = active ? 0 : -1;
-        tab.classList.toggle('is-active', active);
-        panels[i].setAttribute('role', 'tabpanel');
-        panels[i].setAttribute('aria-labelledby', tab.id);
-        panels[i].hidden = !active;
-      });
-      if (moveFocus) tabs[next].focus();
-    };
-    tabs.forEach((tab, index) => {
-      tab.addEventListener('click', () => activate(index, false));
-      tab.addEventListener('keydown', (event) => {
-        const keys = { ArrowRight: index + 1, ArrowDown: index + 1, ArrowLeft: index - 1, ArrowUp: index - 1, Home: 0, End: tabs.length - 1 };
-        if (!(event.key in keys)) return;
-        event.preventDefault();
-        activate(keys[event.key], true);
-      });
-    });
-    activate(0, false);
-  });
-
   /* Vetrina lavori
      ---------------
      I pannelli sono tutti nel documento e restano tali senza JavaScript. Quando
@@ -790,6 +750,14 @@
         resta quello che ha digitato, che non va riscritto sotto il cursore. */
     let toccato = false;
 
+    /* Chi scrive da «Scrivi il nome» non ha scelto niente qui: il tipo di partenza
+       non deve viaggiare con il suo messaggio come se l'avesse chiesto lui. */
+    let senzaTipo = false;
+    document.addEventListener('nomescelto', () => {
+      senzaTipo = true;
+      if (elTipoCampo && !toccato) elTipoCampo.value = '';
+    });
+
     const indirizzoPreventivo = (daCondividere) => {
       const attivo = cfgTypes.querySelector('.cfg-type.active');
       const pezzi = [chiave(attivo)];
@@ -838,7 +806,7 @@
          di <button>, quindi qualcuno deve scriverlo, e quel qualcuno è qui —
          l'unico punto che sa sempre quale pulsante è attivo. Vedi il commento nel
          modulo in Contatti.astro. */
-      if (elTipoCampo) elTipoCampo.value = chiave(active) || '';
+      if (elTipoCampo) elTipoCampo.value = senzaTipo && !toccato ? '' : chiave(active) || '';
 
       /* Il riepilogo di cosa si sta chiedendo. Esiste solo con i prezzi spenti:
          con la cifra al centro del riquadro la conferma della scelta era la cifra
@@ -943,7 +911,12 @@
       /* Il testo di chi arriva dal referto resta: le scelte del configuratore
          viaggiano comunque come campi del modulo. */
       const daReferto = msgField?.dataset.analisi !== undefined && msgField.value !== '';
-      if (msgField && elCta.dataset.msg && !daReferto) {
+      // Resta anche quello con il nome dell'attività, per la stessa ragione.
+      const daNome = msgField?.dataset.nomePrefill === '1' && msgField.value !== '';
+      // Premere questo pulsante è una scelta, anche del tipo di partenza.
+      senzaTipo = false;
+      compute();
+      if (msgField && elCta.dataset.msg && !daReferto && !daNome) {
         msgField.value = elCta.dataset.msg;
         msgField.dataset.cfgPrefill = '1';
         if (subj) {
@@ -962,7 +935,7 @@
          resta null, perché compute() esce prima di calcolarla: leggerlo qui era
          un errore in attesa del primo clic. Si conferma quello che è appena
          successo davvero, cioè che la richiesta è finita nel modulo. */
-      const testo = mostrati && !daReferto
+      const testo = mostrati && !daReferto && !daNome
         ? en
           ? `> quote of ${fmt(mostrati.min)}–${fmt(mostrati.max)} copied into the form below`
           : `> preventivo di ${fmt(mostrati.min)}–${fmt(mostrati.max)} copiato nel form qui sotto`

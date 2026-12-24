@@ -106,7 +106,7 @@ const structuredData = graficoJsonLd([
       che porta a niente è peggio di una voce in meno. */}
   <Nav mostraRecensioni={content.reviews.length > 0} mostraDpo={mostraDpo} mostraLavori={content.works.length > 0} />
   <Indice voci={sezioni} />
-  <Hero types={content.types} lavori={content.works} />
+  <Hero types={content.types} />
   <Servizi mostraDpo={mostraDpo} />
   <Portfolio lavori={content.works} />
   {/* Chi c'è dietro subito dopo i lavori: la prova e la persona che l'ha fatta
@@ -141,5 +141,6 @@ const structuredData = graficoJsonLd([
       file erano dichiarati validi sette giorni dal .htaccess di prima. */}
   <script is:inline src={versioned('/js/i18n.js')}></script>
   <script is:inline src={versioned('/js/main.js')}></script>
+  <script is:inline src={versioned('/js/nome.js')}></script>
   <VisitBeacon token={Astro.locals.visitToken} />
 </BaseLayout>

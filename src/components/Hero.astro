@@ -1,30 +1,17 @@
 ---
 /**
- * Prima schermata editoriale: promessa, azione primaria e una prova reale.
- * Il configuratore completo resta più sotto, dove il visitatore ha abbastanza
- * contesto per usarlo; qui il lavoro pubblicato è la dimostrazione immediata.
+ * Prima schermata: la promessa, e subito il sito del visitatore che nasce mentre
+ * scrive il nome (HeroNome.astro). Il configuratore completo resta più sotto, dove
+ * chi legge ha abbastanza contesto per usarlo; le prove sono nella sezione Lavori.
  */
-import { initialEstimate, type PricingItem, type WorkItem } from '../lib/content.ts';
-import { immagineLavoro } from '../lib/assets.ts';
-import HeroTech from './HeroTech.astro';
-import HeroSistema from './HeroSistema.astro';
+import { initialEstimate, type PricingItem } from '../lib/content.ts';
+import HeroNome from './HeroNome.astro';
 
 interface Props {
   types: PricingItem[];
-  lavori: WorkItem[];
 }
 
-const { types, lavori } = Astro.props;
-
-// Nel pannello vanno solo i lavori con una schermata, al massimo tre: un sito
-// senza immagine qui sarebbe una scheda vuota. Senza nessuno resta la mappa
-// dei servizi, come prima. I lavori per clienti vengono prima dei progetti
-// propri: in prima schermata la prova più forte è un cliente che c'è davvero.
-const siti = lavori
-  .map((l) => ({ ...l, figura: immagineLavoro(l.url) }))
-  .filter((l): l is WorkItem & { figura: string } => l.figura !== null)
-  .sort((a, b) => Number(a.proprio) - Number(b.proprio))
-  .slice(0, 3);
+const { types } = Astro.props;
 
 // Qui NON si mostra il prezzo, per scelta. Nella prima schermata una cifra
 // tratta al posto tuo prima che il visitatore sappia cosa sta comprando: ancora
@@ -49,19 +36,14 @@ const stima = initialEstimate(types);
       <p class="hero-sub">
         Siti web, web app ed <strong>e-commerce</strong> su misura. Senza template, senza agenzie.
       </p>
-
-      <div class="hero-actions">
-        <a href="#preventivo" class="btn btn-primary">Chiedi un preventivo</a>
-        <a href="#portfolio" class="btn btn-ghost">Guarda i lavori</a>
-      </div>
-
-      <ul class="hero-proof" aria-label="Impegni di Dext Lab">
-        <li><strong>24 ore</strong><span>per una risposta</span></li>
-        <li><strong>Fisso</strong><span>il preventivo scritto</span></li>
-        <li><strong>{stima.weeks}</strong><span>per il primo rilascio</span></li>
-      </ul>
     </div>
 
-    {siti.length > 0 ? <HeroSistema lavori={siti} /> : <HeroTech />}
+    <HeroNome />
+
+    <ul class="hero-proof" aria-label="Impegni di Dext Lab">
+      <li><strong>24 ore</strong><span>per una risposta</span></li>
+      <li><strong>Fisso</strong><span>il preventivo scritto</span></li>
+      <li><strong>{stima.weeks}</strong><span>per il primo rilascio</span></li>
+    </ul>
   </div>
 </section>

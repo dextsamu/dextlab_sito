@@ -74,7 +74,7 @@ jobs:
           else
             echo "  ok    nessun riferimento a Google Fonts nei template"
           fi
-          for f in inter-latin inter-latin-ext space-grotesk-latin space-grotesk-latin-ext; do
+          for f in inter-latin inter-latin-ext space-grotesk-latin space-grotesk-latin-ext young-serif-latin syne-latin newsreader-latin big-shoulders-display-latin; do
             if [ -s "public/fonts/$f.woff2" ]; then
               echo "  ok    public/fonts/$f.woff2"
             else
@@ -1256,10 +1256,10 @@ jobs:
             else echo "  ok    $n chiavi $nome, tutte diverse"; fi
           done
 
-          # La nuova hero non duplica il listino: porta al configuratore o
-          # ai lavori. Verifichiamo i link nel suo HTML e le destinazioni reali.
+          # La hero non duplica il listino: porta al modulo contatti o ai
+          # lavori. Verifichiamo i link nel suo HTML e le destinazioni reali.
           hero=$(python3 -c 'import re,sys; h=sys.stdin.read(); m=re.search(r"<section\b[^>]*\bid=\"hero\"[^>]*>(.*?)</section>", h, re.S); print(m.group(1) if m else "")' <<<"$html")
-          for destinazione in preventivo portfolio; do
+          for destinazione in contatti portfolio; do
             if grep -qF "href=\"#$destinazione\"" <<<"$hero" && grep -qF "id=\"$destinazione\"" <<<"$html"; then
               echo "  ok    azione hero verso $destinazione e destinazione presenti"
             else
@@ -1267,6 +1267,25 @@ jobs:
               fail=1
             fi
           done
+
+          # Il primo sito d'esempio esce dal server già dipinto, nella finestra e
+          # nel telefono, e gli altri aspettano nei <template>. Senza, la prima
+          # schermata resterebbe un riquadro vuoto finché non gira nome.js.
+          dipinti=$(sed 's/<template/\n<template/g;s/<\/template>/&\n/g' <<<"$hero" | grep -v '<template' | grep -o 'class="es es-rist"' | wc -l)
+          modelli=$(grep -o '<template data-sito=' <<<"$hero" | wc -l)
+          if [ "$dipinti" = 2 ] && [ "$modelli" = 5 ]; then
+            echo "  ok    sito d'esempio dipinto dal server, cinque modelli pronti"
+          else
+            echo "::error::siti d'esempio nell'hero: $dipinti dipinti (attesi 2), $modelli modelli (attesi 5)"
+            fail=1
+          fi
+          # Il nome non deve mai poter finire nell'indirizzo: niente <form> attorno.
+          if grep -q '<form' <<<"$hero"; then
+            echo "::error::il campo del nome sta in un <form>: senza JS il nome finirebbe nell'URL"
+            fail=1
+          else
+            echo "  ok    il campo del nome non è in un modulo"
+          fi
 
           # E l'aggancio non deve tornare a basarsi sul testo mostrato, che è
           # tradotto: è esattamente il difetto che era in produzione.

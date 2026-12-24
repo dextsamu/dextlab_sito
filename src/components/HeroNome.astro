@@ -1,0 +1,50 @@
+---
+/**
+ * «Scrivi il nome»: la prima schermata fa vedere al visitatore il SUO sito.
+ *
+ * Prima qui c'era il pannello con i siti veri a schede. Sono gli stessi che stanno
+ * nella sezione Lavori, due schermate più sotto: qui il posto serve a far venire
+ * voglia di scrivere.
+ *
+ * Il primo sito esce dal server già colorato, così la prima schermata non aspetta
+ * il JavaScript; il resto lo fa public/js/nome.js. Senza JavaScript i campi non
+ * compaiono (non farebbero niente) e il pulsante porta ai contatti.
+ *
+ * Il campo NON è in un modulo: un invio senza JavaScript metterebbe il nome
+ * nell'indirizzo della pagina.
+ */
+import SitoEsempio from './SitoEsempio.astro';
+import { ATTIVITA, MODELLI } from '../lib/nome.ts';
+
+const [prima, ...altre] = ATTIVITA;
+---
+
+<div class="nome" id="nomeModulo" role="group" aria-labelledby="nomeEtichetta" data-modelli={JSON.stringify(MODELLI)}>
+  <div class="nome-campi">
+    <label for="nomeCampo" id="nomeEtichetta">Come si chiama la tua attività?</label>
+    <input type="text" id="nomeCampo" maxlength="28" autocomplete="organization" spellcheck="false" placeholder="Scrivi qui il nome" />
+    <div class="nome-tipi">
+      {ATTIVITA.map((a) => (
+        <button type="button" data-attivita={a.chiave} data-esempio={a.esempio} aria-pressed={a === prima ? 'true' : 'false'}>{a.it}</button>
+      ))}
+    </div>
+  </div>
+  <div class="hero-actions">
+    <a href="#contatti" class="btn btn-primary" id="nomeVai"><span data-vai="sito">Voglio un sito così</span><span data-vai="gestionale" hidden>Voglio un gestionale così</span></a>
+    <a href="#portfolio" class="btn btn-ghost">Guarda i lavori</a>
+  </div>
+  <p class="nome-nota">È un assaggio: il tuo lo disegno su misura.</p>
+</div>
+
+<div class="cantiere-posto">
+  <div class="cantiere" id="cantiere" aria-hidden="true" data-testi-propri>
+    <div class="cant-finestra">
+      <div class="cant-barra"><i></i><i></i><i></i><span id="nomeUrl">trattoriadaanna.it</span></div>
+      <div class="cant-schermo" data-schermo><div class="cant-tinta"><SitoEsempio tipo={prima.chiave} nome={prima.esempio} /></div></div>
+    </div>
+    <div class="cant-telefono"><div class="cant-schermo" data-schermo><div class="cant-tinta"><SitoEsempio tipo={prima.chiave} nome={prima.esempio} /></div></div></div>
+  </div>
+  <button type="button" class="cant-ferma" id="nomeFerma" hidden><span data-ferma>Ferma l'esempio</span><span data-riparti hidden>Fai ripartire l'esempio</span></button>
+</div>
+
+{[prima, ...altre].map((a) => <template data-sito={a.chiave}><SitoEsempio tipo={a.chiave} nome={a.esempio} /></template>)}

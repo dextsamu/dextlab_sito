@@ -15,19 +15,23 @@
     'Trasformo idee in': 'I turn ideas into', 'che funzionano.': 'that work.',
     'Siti web, web app ed': 'Websites, web apps and', 'e-commerce': 'e-commerce',
     'su misura. Senza template, senza agenzie.': 'made to measure. No templates, no agencies.',
+    // «Scrivi il nome» (HeroNome.astro). I testi dentro i siti d'esempio stanno in
+    // SitoEsempio.astro, quelli del modulo in src/lib/nome.ts.
+    'Come si chiama la tua attività?': 'What is your business called?',
+    'Ristorante': 'Restaurant', 'Negozio': 'Shop', 'Studio': 'Practice',
+    'Artigiano': 'Tradesperson', 'Gestionale': 'Business software',
+    'Voglio un sito così': 'I want a site like this',
+    'Voglio un gestionale così': 'I want software like this',
+    'È un assaggio: il tuo lo disegno su misura.': 'This is just a taste: yours is designed from scratch.',
+    "Ferma l'esempio": 'Stop the demo', "Fai ripartire l'esempio": 'Restart the demo',
     'Iniziamo un progetto': "Let's start a project", 'Scopri i servizi': 'Explore services',
-    // Il pannello dell'hero con i siti veri (HeroSistema.astro).
-    'Chiedi un preventivo': 'Request a quote', 'Siti in produzione': 'Sites in production',
-    'Scegli un sito': 'Choose a site',
+    'Chiedi un preventivo': 'Request a quote',
     'Guarda i lavori': 'View the work', 'Progetto in evidenza': 'Featured project',
     'online': 'online', 'per una risposta': 'for a reply',
     'Fisso': 'Fixed', 'il preventivo scritto': 'the written quote',
     'per il primo rilascio': 'to the first release',
-    'Digital product system': 'Digital product system', 'operativo': 'operational',
     'Siti web': 'Websites', 'Web app': 'Web apps', 'Consulenza IT': 'IT consulting',
-    'Privacy & GDPR': 'Privacy & GDPR', 'design · code · deploy': 'design · code · deploy',
-    '01 strategia': '01 strategy', '02 interfaccia': '02 interface',
-    '03 sviluppo': '03 development', '04 crescita': '04 growth',
+    'Privacy & GDPR': 'Privacy & GDPR',
     // La prima domanda del configuratore sta nell'hero: le tre cifre non
     // verificabili che c'erano prima non ci sono più.
     'Che tipo di progetto ti serve?': 'What kind of project do you need?',
@@ -294,7 +298,6 @@
     'Menu QR': 'QR menu', 'Apri menu': 'Open menu', 'Chiudi menu': 'Close menu',
     'Lingua': 'Language', 'Stato del servizio': 'Service status',
     'Impegni di Dext Lab': 'Dext Lab commitments',
-    'Mappa animata dei servizi Dext Lab': 'Animated map of Dext Lab services',
     'Scrivici su WhatsApp': 'Message us on WhatsApp', 'Apri le risposte rapide': 'Open quick answers'
   });
 
@@ -645,6 +648,7 @@
   const placeholders = {
     'Scrivi un messaggio…': 'Type a message…',
     'Il tuo messaggio': 'Your message',
+    'Scrivi qui il nome': 'Type the name here',
   };
 
   const orig = new Map(); // node -> original italian text
@@ -660,7 +664,8 @@
         if (!p) return NodeFilter.FILTER_REJECT;
         const tag = p.nodeName;
         if (tag === 'SCRIPT' || tag === 'STYLE') return NodeFilter.FILTER_REJECT;
-        if (p.closest('#chatMsgs')) return NodeFilter.FILTER_REJECT; // contenuti dinamici
+        // Contenuti dinamici: la chat, e i siti d'esempio che nome.js traduce da sé.
+        if (p.closest('#chatMsgs, [data-testi-propri]')) return NodeFilter.FILTER_REJECT;
         return n.nodeValue.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
       },
     });
