@@ -1,6 +1,6 @@
 # Effetti "wow" in homepage: design
 
-Data: 2026-12-24. Stato: in attesa di approvazione di Samuele.
+Data: 2026-12-24. Stato: approvato da Samuele il 2026-12-24, testi compresi.
 
 ## Perché
 
