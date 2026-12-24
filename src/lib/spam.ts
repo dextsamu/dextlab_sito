@@ -38,6 +38,7 @@ import { domainToUnicode } from 'node:url';
 import { signPayload, verifyPayload } from './crypto.ts';
 import { appSecret } from './env.ts';
 import { precompilato } from './analisi/precompilato.ts';
+import { messaggioSenzaNome } from './nome.ts';
 
 /**
  * La marca temporale da mettere nel modulo, firmata.
@@ -338,11 +339,13 @@ function senzaSitoAnalizzato(testo: string, sito = ''): string {
 }
 
 /**
- * Il messaggio è il nostro precompilato per quel sito, senza una parola in più.
+ * Il messaggio è un nostro precompilato, senza una parola in più: quello del referto
+ * per quel sito, o quello della prima schermata di chi non ha scritto il nome.
  * Non porta niente di chi lo manda, e due persone possono analizzare lo stesso
  * sito: che sia già arrivato non è la firma di un bot.
  */
 function testoNostro(messaggio: string, sito = ''): boolean {
+  if (messaggioSenzaNome(messaggio)) return true;
   if (sito === '') return false;
   const { it, en } = precompilato(sito);
   const testo = messaggio.trim();

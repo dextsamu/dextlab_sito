@@ -241,6 +241,16 @@ const VERI = [
     campi: { name: 'Ugo Ferri', email: 'ugo@esempio.it', subject: 'Sito', message },
     ctx: { ...base, ripetuto: true, visitaValida: false, sitoAnalizzato: 'pizzeriarossi.it' },
   })),
+  // Chi arriva da «Scrivi il nome» senza averlo scritto manda la stessa frase di
+  // chiunque altro abbia fatto lo stesso.
+  ...[
+    ['italiano', 'Ciao, vorrei un sito per la mia attività (ristorante).'],
+    ['inglese', "Hi, I'd like business software for my business."],
+  ].map(([lingua, message]) => ({
+    nome: `testo della prima schermata in ${lingua}, senza nome, già arrivato`,
+    campi: { name: 'Ada Neri', email: 'ada@esempio.it', subject: 'Un sito', message },
+    ctx: { ...base, ripetuto: true, visitaValida: false },
+  })),
   {
     nome: 'sito analizzato seguito da virgolette, puntini o una virgola senza spazio',
     campi: {
@@ -266,6 +276,16 @@ const FINTI = [
         'Ho analizzato pizzeriarossi.it con il vostro strumento e vorrei sistemare i problemi trovati. Offriamo pacchetti.',
     },
     ctx: { ...base, ripetuto: true, visitaValida: false, sitoAnalizzato: 'pizzeriarossi.it' },
+  },
+  {
+    nome: 'testo della prima schermata con una frase in più, già arrivato',
+    campi: {
+      name: 'Promo',
+      email: 'p@esempio.example',
+      subject: 'Sito',
+      message: 'Ciao, vorrei un sito per la mia attività (ristorante). Offriamo pacchetti.',
+    },
+    ctx: { ...base, ripetuto: true, visitaValida: false },
   },
   {
     nome: 'sito analizzato, virgola e poi un nome utente di un altro dominio',

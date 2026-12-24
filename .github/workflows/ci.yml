@@ -196,6 +196,11 @@ jobs:
       - name: Nessun contatto vero finisce nello spam
         run: npm run --silent spam -- --verifica
 
+      # Il testo che la prima schermata mette nel modulo è lo stesso che
+      # l'antispam riconosce: qui si controllano insieme.
+      - name: I testi di «Scrivi il nome» sono quelli approvati
+        run: npm run --silent nome
+
       - name: Il banco dell'analisi sito passa
         run: npm run --silent analisi -- --verifica
 
