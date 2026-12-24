@@ -24,7 +24,7 @@
  * che non si può controllare fa più danno che se non ci fosse, perché siamo nella
  * sezione che dice «fidati, questo è vero».
  */
-import { immagineLavoro, schermateLavoro, slugLavoro } from '../lib/assets.ts';
+import { immagineLavoro, immagineLavoroPiccola, schermateLavoro, slugLavoro, versioned } from '../lib/assets.ts';
 import { linkLavoro, paragrafiLavoro, type WorkItem } from '../lib/content.ts';
 
 interface Props {
@@ -61,6 +61,8 @@ const conFigura = lavori.map((l) => {
   return {
     ...l,
     figura: immagineLavoro(l.url),
+    // Per i punti di luce: 200 colonne di punti non hanno bisogno di 1200px.
+    piccola: immagineLavoroPiccola(l.url),
     pagina: slug && paragrafiLavoro(l.story).length > 0 ? `/lavori/${slug}` : null,
     percorsi: linkLavoro(l.links).length,
     schermate: schermateLavoro(l.url).length,
@@ -94,7 +96,12 @@ const conFigura = lavori.map((l) => {
 
     {
       conFigura.length > 0 && (
-        <div class="work-console reveal" data-work-console>
+        <div
+          class="work-console reveal"
+          data-work-console
+          data-punti={versioned('/js/punti.js')}
+          data-logo={versioned('/assets/logo-h.webp')}
+        >
           <div class="work-nav" aria-label="Seleziona un progetto">
             {conFigura.map((l, i) => (
               <button
@@ -118,7 +125,7 @@ const conFigura = lavori.map((l) => {
               senza listitem non è più una lista. Segnalato da Lighthouse a11y. */}
           <div class="work-stage" aria-live="polite">
             {conFigura.map((l, i) => (
-              <div class="lavoro">
+              <div class="lavoro" data-figura={l.figura && (l.piccola ?? l.figura)}>
                 <a
                   class="work-preview"
                   href={l.url}

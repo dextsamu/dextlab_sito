@@ -46,8 +46,11 @@
     if (!nav || !tabs.length || tabs.length !== panels.length) return;
 
     nav.setAttribute('role', 'tablist');
+    let attivo = -1;
     const activate = (index, moveFocus) => {
       const next = (index + tabs.length) % tabs.length;
+      const prima = attivo;
+      attivo = next;
       tabs.forEach((tab, i) => {
         const active = i === next;
         panels[i].id = `work-panel-${i + 1}`;
@@ -61,6 +64,9 @@
         panels[i].setAttribute('aria-labelledby', `work-tab-${i + 1}`);
         tab.id = `work-tab-${i + 1}`;
       });
+
+      // Lo ascolta punti.js, che scioglie una schermata nell'altra.
+      if (prima >= 0) consoleEl.dispatchEvent(new CustomEvent('lavoro', { detail: { da: prima, a: next } }));
 
       const panel = panels[next];
       panel.classList.remove('is-entering');
@@ -85,26 +91,25 @@
       });
     });
 
-    /* Il movimento segue soltanto un puntatore preciso. Su touch non serve e
-       con movimento ridotto attivo la finestra resta perfettamente ferma. */
-    if (!menoMoto.matches && window.matchMedia('(pointer:fine)').matches) {
-      consoleEl.querySelectorAll('.work-preview').forEach((preview) => {
-        preview.addEventListener('pointermove', (event) => {
-          const box = preview.getBoundingClientRect();
-          const x = (event.clientX - box.left) / box.width - 0.5;
-          const y = (event.clientY - box.top) / box.height - 0.5;
-          preview.style.setProperty('--work-rx', `${(-y * 4).toFixed(2)}deg`);
-          preview.style.setProperty('--work-ry', `${(x * 5).toFixed(2)}deg`);
-        });
-        preview.addEventListener('pointerleave', () => {
-          preview.style.setProperty('--work-rx', '0deg');
-          preview.style.setProperty('--work-ry', '0deg');
-        });
-      });
-    }
-
     consoleEl.classList.add('is-ready');
     activate(0, false);
+
+    /* I punti di luce (punti.js) si scaricano quando la sezione si avvicina, o
+       quando si punta un link che ci porta. Mai con movimento ridotto o risparmio
+       dati: le schede funzionano da sole. */
+    if (consoleEl.dataset.punti && !menoMoto.matches && !navigator.connection?.saveData) {
+      const vicino = new IntersectionObserver((v) => v[0].isIntersecting && carica(), { rootMargin: '800px' });
+      const link = document.querySelectorAll('a[href$="#portfolio"]');
+      const carica = () => {
+        vicino.disconnect();
+        link.forEach((l) => ['pointerenter', 'focus'].forEach((ev) => l.removeEventListener(ev, carica)));
+        const script = document.createElement('script');
+        script.src = consoleEl.dataset.punti;
+        document.body.append(script);
+      };
+      vicino.observe(consoleEl);
+      link.forEach((l) => ['pointerenter', 'focus'].forEach((ev) => l.addEventListener(ev, carica)));
+    }
   });
 
   /* Le superfici del resto della landing seguono il puntatore con una luce
