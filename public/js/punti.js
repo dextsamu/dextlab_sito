@@ -83,7 +83,7 @@
   let my = -999;
   let sopra = false;
   let forza = 0;
-  let misura = { ultimo: 0, somma: 0, quanti: 0, fatta: false };
+  let misura = { ultimo: 0, somma: 0, quanti: 0, interrotta: false, fatta: false };
 
   /** Si torna alle immagini ferme, per il resto della visita. */
   function spegni() {
@@ -138,7 +138,7 @@
     // Un lavoro senza schermata, o con una che non arriva, resta semplicemente fermo.
     const [posti, ...immagini] = await Promise.all([
       marchio(),
-      ...pannelli.map((p) => (p.dataset.figura ? bitmap(p.dataset.figura).catch(() => null) : null)),
+      ...schermi.map((s) => (s?.dataset.figura ? bitmap(s.dataset.figura).catch(() => null) : null)),
     ]);
     if (spento || gl.isContextLost()) return;
 
@@ -190,7 +190,7 @@
 
   function vola(da, a, attesa) {
     volo = { da, a, inizio: performance.now() + attesa, nitidaDa: 0, atterrato: false };
-    misura.ultimo = 0;
+    if (!misura.fatta) misura = { ultimo: 0, somma: 0, quanti: 0, interrotta: false, fatta: false };
     palco.classList.add('punti-volo');
     gira();
   }
@@ -205,20 +205,19 @@
       palco.classList.remove('punti-volo');
       gira();
     });
-    // Il primo volo dice se questa scheda grafica regge: sopra i 40 ms, basta così.
-    if (!misura.fatta && misura.quanti > 10) {
+    /* Il primo volo intero dice se questa scheda grafica regge: sopra i 40 ms a
+       fotogramma, o con una manciata di fotogrammi in tutto, basta così. */
+    if (!misura.fatta && !misura.interrotta) {
       misura.fatta = true;
-      if (misura.somma / misura.quanti > 40) spegni();
+      if (misura.quanti <= 10 || misura.somma / misura.quanti > 40) spegni();
     }
   }
 
   function disegna(ora) {
     raf = 0;
     if (spento || !pronto || !volo || !inVista) return;
-    // I salti lunghi sono schede in secondo piano, non lentezza.
-    const salto = ora - misura.ultimo;
-    if (!misura.fatta && misura.ultimo && ora > volo.inizio && salto < 400) {
-      misura.somma += salto;
+    if (!misura.fatta && misura.ultimo && ora > volo.inizio) {
+      misura.somma += ora - misura.ultimo;
       misura.quanti += 1;
     }
     misura.ultimo = ora;
@@ -298,6 +297,8 @@
   });
 
   menoMoto.addEventListener('change', () => menoMoto.matches && spegni());
+  // Fuori vista o in secondo piano i fotogrammi mancano senza che sia lentezza.
+  document.addEventListener('visibilitychange', () => document.hidden && (misura.interrotta = true));
 
   /* L'apertura col marchio si fa solo se tutto è pronto entro poco da quando la
      sezione compare: dopo, far sparire una schermata già letta sarebbe un dispetto. */
@@ -310,6 +311,7 @@
   new IntersectionObserver(
     ([v]) => {
       inVista = v.isIntersecting;
+      if (!inVista) misura.interrotta = true;
       gira();
     }
   ).observe(palco);

@@ -125,7 +125,7 @@ const conFigura = lavori.map((l) => {
               senza listitem non è più una lista. Segnalato da Lighthouse a11y. */}
           <div class="work-stage" aria-live="polite">
             {conFigura.map((l, i) => (
-              <div class="lavoro" data-figura={l.figura && (l.piccola ?? l.figura)}>
+              <div class="lavoro">
                 <a
                   class="work-preview"
                   href={l.url}
@@ -138,7 +138,7 @@ const conFigura = lavori.map((l) => {
                     <span class="work-browser-address">{dominio(l.url)}</span>
                     <span class="work-live"><i></i> online</span>
                   </div>
-                  <span class="work-screen">
+                  <span class="work-screen" data-figura={l.figura && (l.piccola ?? l.figura)}>
                     {l.figura ? (
                       <img
                         src={l.figura}

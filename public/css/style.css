@@ -330,7 +330,7 @@ h1,h2,h3{font-family:'Space Grotesk',sans-serif;font-weight:600;line-height:1.1;
 .nome-tipi button[aria-pressed=true]{background:var(--text);color:#0b1120}
 .nome-nota{margin-top:14px;color:var(--muted);font-size:.9rem}
 /* Senza JavaScript campo e attività non farebbero niente: non si mostrano. */
-html:not(.js) .nome-campi{display:none}
+html:not(.js) .nome:not(.vivo) .nome-campi{display:none}
 
 .cantiere-posto{position:relative;min-width:0}
 .cantiere{position:relative;padding-bottom:48px;--pittura:100}

@@ -924,9 +924,11 @@
       if (msgField && elCta.dataset.msg && !daReferto && !daNome) {
         msgField.value = elCta.dataset.msg;
         msgField.dataset.cfgPrefill = '1';
+        delete msgField.dataset.nomePrefill;
         if (subj) {
           subj.value = oggettoPreventivo();
           subj.dataset.cfgPrefill = '1';
+          delete subj.dataset.nomePrefill;
         }
         msgField.dispatchEvent(new Event('input', { bubbles: true }));
       }
@@ -1063,6 +1065,15 @@
         }
       }
     }
+
+    // Appena il visitatore ci mette mano, o il messaggio parte, il testo non è più nostro.
+    ['message', 'subject'].forEach((id) => {
+      const el = document.getElementById(id);
+      el?.addEventListener('input', (e) => {
+        if (e.isTrusted) delete el.dataset.cfgPrefill;
+      });
+      el?.form?.addEventListener('reset', () => delete el.dataset.cfgPrefill);
+    });
 
     /* Se la lingua cambia dopo avere copiato la richiesta nel modulo, anche i
        due campi generati dal configuratore seguono la scelta. I testi scritti

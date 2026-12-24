@@ -31,7 +31,6 @@
     'Fisso': 'Fixed', 'il preventivo scritto': 'the written quote',
     'per il primo rilascio': 'to the first release',
     'Siti web': 'Websites', 'Web app': 'Web apps', 'Consulenza IT': 'IT consulting',
-    'Privacy & GDPR': 'Privacy & GDPR',
     // La prima domanda del configuratore sta nell'hero: le tre cifre non
     // verificabili che c'erano prima non ci sono più.
     'Che tipo di progetto ti serve?': 'What kind of project do you need?',

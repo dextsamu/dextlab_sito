@@ -23,6 +23,10 @@
   let scelta = bottoni[0];
   const nome = () => campo.value.trim() || scelta.dataset.esempio;
 
+  /* Il campo si nasconde a chi non ha JavaScript guardando la classe .js, che
+     BaseLayout toglie anche quando la rete è lenta: da qui in poi il campo funziona. */
+  modulo.classList.add('vivo');
+
   /* ---- Il cantiere ---------------------------------------------------------- */
 
   /** Il nome ovunque compare, con il corpo adatto alla sua lunghezza. */
@@ -80,16 +84,18 @@
      pagina che cambia. */
   let timer = 0;
   let restano = 0;
+  let inCorso = false; // resta vero anche sull'ultimo sito, quando non ne restano altri
   let inVista = true;
   new IntersectionObserver(([v]) => (inVista = v.isIntersecting)).observe(cantiere);
 
   function etichettaFerma() {
-    ferma.querySelector('[data-ferma]').hidden = restano === 0;
-    ferma.querySelector('[data-riparti]').hidden = restano > 0;
+    ferma.querySelector('[data-ferma]').hidden = !inCorso;
+    ferma.querySelector('[data-riparti]').hidden = inCorso;
   }
   function fermati() {
     clearTimeout(timer);
     restano = 0;
+    inCorso = false;
     campo.placeholder = segnaposto();
     etichettaFerma();
   }
@@ -114,6 +120,7 @@
     if (menoMoto.matches) return;
     clearTimeout(timer);
     restano = bottoni.length;
+    inCorso = true;
     ferma.hidden = false;
     etichettaFerma();
     timer = setTimeout(prossimo, attesa);
@@ -125,10 +132,19 @@
     fermati();
   }
   ferma.addEventListener('click', () => {
-    if (restano > 0) return prendi();
+    if (inCorso) return prendi();
     campo.value = '';
     parti(0);
   });
+  menoMoto.addEventListener('change', () => {
+    if (!menoMoto.matches) return;
+    fermati();
+    ferma.hidden = true;
+  });
+  // Un nome già nel campo: scritto prima di questo script, o rimesso dal browser.
+  const riprendi = () => campo.value && scriviNome();
+  riprendi();
+  window.addEventListener('pageshow', riprendi);
   // A pagina caricata e con calma: il primo sito è già lì, dipinto dal server.
   const avvia = () => setTimeout(() => !toccato && !campo.value && parti(0), 3500);
   if (document.readyState === 'complete') avvia();
@@ -162,6 +178,7 @@
   function riempi(el, conNome, senzaNome) {
     el.value = mandati.nome ? conNome.split('{nome}').join(mandati.nome) : senzaNome;
     el.dataset.nomePrefill = '1';
+    delete el.dataset.cfgPrefill;
     el.dispatchEvent(new Event('input', { bubbles: true }));
   }
   function riempiModulo(soloNostri) {
@@ -175,18 +192,25 @@
         if (e.isTrusted) delete el.dataset.nomePrefill;
       })
     );
+    // A messaggio inviato il modulo si svuota: il testo non deve ricomparire.
+    messaggio.form.addEventListener('reset', () => {
+      mandati = null;
+      [messaggio, oggetto].forEach((el) => delete el.dataset.nomePrefill);
+    });
     vai.addEventListener('click', () => {
       prendi();
+      // Con la richiesta del configuratore già nel modulo, il tipo l'ha scelto lui.
+      if (messaggio.value && messaggio.dataset.cfgPrefill === '1') return;
+      document.dispatchEvent(new CustomEvent('nomescelto'));
       if (messaggio.value && !nostro(messaggio)) return;
       mandati = { nome: campo.value.trim(), attivita: scelta.dataset.attivita };
       riempiModulo(false);
-      document.dispatchEvent(new CustomEvent('nomescelto'));
     });
   }
 
   document.addEventListener('langchange', () => {
     traduci();
-    if (restano === 0) campo.placeholder = segnaposto();
+    if (!inCorso) campo.placeholder = segnaposto();
     if (mandati) riempiModulo(true);
   });
 })();

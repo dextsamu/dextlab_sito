@@ -201,6 +201,17 @@ jobs:
       - name: I testi di «Scrivi il nome» sono quelli approvati
         run: npm run --silent nome
 
+      # Gli script del sito non passano dal controllo dei tipi né dal bundler: un
+      # errore di sintassi arriverebbe online. E il nome scritto dal visitatore
+      # entra in pagina solo come testo, mai come HTML.
+      - name: Gli script del sito si leggono, e il nome resta testo
+        run: |
+          for f in public/js/*.js; do node --check "$f"; done
+          if grep -nE 'innerHTML|outerHTML|insertAdjacentHTML|document\.write' public/js/nome.js; then
+            echo "::error::nome.js scrive HTML: il nome del visitatore potrebbe diventare codice"
+            exit 1
+          fi
+
       - name: Il banco dell'analisi sito passa
         run: npm run --silent analisi -- --verifica
 
@@ -1422,8 +1433,10 @@ jobs:
 
           impronte=$(grep -oE '/(css|js)/[a-zA-Z0-9._-]+\?v=[a-f0-9]{10}' <<<"$html" | sort -u)
           n=$(wc -l <<<"$impronte")
-          if [ "$n" != "3" ]; then
-            echo "::error::asset con impronta trovati $n, attesi 3 (style.css, i18n.js, main.js)"
+          # punti.js non è uno script della pagina: è l'indirizzo che main.js usa
+          # quando la sezione dei lavori si avvicina.
+          if [ "$n" != "5" ]; then
+            echo "::error::asset con impronta trovati $n, attesi 5 (style.css, i18n.js, main.js, nome.js, punti.js)"
             fail=1
           fi
           for u in $impronte; do
